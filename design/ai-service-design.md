@@ -132,12 +132,12 @@ Simulation(是否可达承灾体, 到达时间范围)
 ### 4.3 规则表达与版本化
 
 - `warning_policy` 存一条策略版本的等级定义与窗口规则，表达为**受限条件 DSL**（可序列化 JSON），支持的条件类型包括：
-  - `ruler_state(metric_key) >= state`
-  - `trigger_branch_met(branch_key)`
-  - `soft_risk_quantile >= q`
-  - `forecast_probability_within(horizon_h, threshold)`
-  - `simulation_reach_confirmed(target)`
-  - `all_of / any_of / not`
+  - `ruler_state_at_least`：`{type, metric_key, state}`
+  - `trigger_branch_met`：`{type, branch_key}`
+  - `soft_risk_at_least`：`{type, metric_key, threshold}`
+  - `forecast_probability_within`：`{type, horizon_h, threshold}`
+  - `simulation_reach_confirmed`：`{type, target}`
+  - 逻辑组合：`{op: "all_of" | "any_of", conditions: [...]}`、`{op: "not", condition: {...}}`
 - 不引入通用脚本执行引擎；新增条件类型必须通过代码评审并升级 `policy_schema_version`。
 - 每条规则带稳定 `rule_id`，评估结果 `warning_assessment.windows` 记录命中的 `rule_id` 与输入值，保证可复盘。
 - 阈值规则、策略版本、评估结果均落库；`ai-service` 只负责计算，版本管理与发布由 `backend` 管理员完成。
