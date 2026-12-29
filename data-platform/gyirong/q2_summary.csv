@@ -1,0 +1,61 @@
+item,value,note
+z_sta_computed,3983.5850347013484,气压反推
+z_sta_config,3970.0,正文假设值
+polygons_intersect,84,总灾点面 84 个
+gully_pos,16357,像元级正样本
+gully_bg,81785,分层背景样本
+gully_auc_fr_random,0.8276622142515562,频率比·随机切分
+gully_auc_fr_block,0.7919742173168132,频率比·空间分块
+gully_auc_fr_polygon,0.8135194960196943,频率比·留灾点面
+gully_auc_lr_block,0.7862218110743315,逻辑回归·空间分块
+gully_auc_rf_block,0.8295615536763016,随机森林·空间分块
+s_gully_event,0.3478489239272155,口岸易发性分位
+relief_c,192.439453125,地形门槛：相对起伏度
+slope_c,7.758257362922281,地形门槛：坡度
+g_terr_event,False,口岸是否过地形门槛
+m_supply_event,0.02,口岸上游物源软隶属度（下限0.02）
+c_conn_event,0.49381607730509947,口岸连通性
+gully_flow_len_m,28427.54759657549,源区沿纯 D8 下泄路径长度
+gully_min_dist_port_px,1.0,源区下泄路径到口岸最近距离（像元）
+d8_sink_steps,779,纯 D8 从源区入洼地步数（连通性诊断）
+d8_sink_dist_port_m,14970.81160124594,源区—口岸直线距离（m）
+flowline_channel_fraction,0.9769230769230769,源区下泄路径落在主沟道上的比例
+flowline_max_off_channel_gap_cells,18,源区下泄路径最长离沟连续段（像元）
+src_channel_comp,31,源区汇入的主沟连通分量（-1 为未达主沟）
+port_channel_comp,31,口岸汇入的主沟连通分量（-1 为未达主沟）
+same_channel,1,源区与口岸是否落在同一 D8 汇流线
+src_to_channel_m,648.9992295835181,源区到主沟距离（m）
+port_to_channel_m,212.13203435596427,口岸到主沟距离（m）
+gully_n_sections,46,断面数（500m 间距）
+gully_p_flow_static,0.473430549514638,沟谷静态潜力（断面最大 p_seg）
+gully_potential,0,任一断面满足全部静态条件
+i_src_event,0.876817673378076,源区静态失稳分位
+i_src_c,0.9000139821029084,watch 阈值，0.90 分位
+z_src_event,5158.3896484375,源区点冰面高程（PDD 评估高程）
+z_src_download,5297.0,Ta_src 服务端订正高程（下载口径）
+api_event,23.718113318768552,事件前 API30 mm
+api_c,23.05921213176296,API 联合临界 mm
+pdd7_event,35.97760432942708,事件前 PDD7 °C·d
+pdd_c,37.23171720886231,PDD 联合临界 °C·d
+beta,0.133026123046875,等边际分位水平
+r_melt,0.05081967213114754,融水联合超越率
+c_rain_event,0,事件降雨分支触发
+c_melt_event,0,事件融水联合分支触发
+rain_alpha_r,0.3505747126436782,过程误报率
+rain_b,0.26719810069408995,截尾前 0.267
+rain_a_alpha,7.3076917985635115,mm/h
+trigger_total,0,日触发，0 为结构性漏报
+p_max,0.0,仅分级
+watch_src,0,不进入日触发
+i_src_mu,0.3157850653840126,源区冰崩软隶属度
+pdd_mu,0.465789168494251,PDD 软隶属度
+water_mu,0.747929362322086,水源联合软隶属度（I-D∨API∨PDD）
+p_gully_soft,0.0,软门槛沟谷分支
+p_ice_soft,0.07263504288224515,软门槛高位冰崩链分支
+p_union_soft,0.07263504288224515,软门槛两分支 max 并集
+softgate_auc_soft,0.7771700021703116,软门槛空间 AUC
+softgate_auc_hard,0.5404843896023901,硬门槛空间 AUC
+softgate_recall_soft,0.303845448431864,软门槛召回率@10%FPR
+softgate_recall_hard,0.1809011432414257,硬门槛召回率@10%FPR
+softgate_f1_soft,0.3368806344472311,软门槛 F1@10%FPR
+softgate_f1_hard,0.21408674890569043,硬门槛 F1@10%FPR

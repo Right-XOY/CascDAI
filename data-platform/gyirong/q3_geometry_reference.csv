@@ -1,0 +1,26 @@
+item,value,note
+src_port_dist_km,14.97081160124594,源区—口岸直线距离（Q2 几何量）
+d8_flow_km,28.42754759657549,源区沿纯 D8 至边界出口的沿程长度（Q2 几何量）
+src_to_channel_km,0.6489992295835181,Q2
+port_to_channel_km,0.21213203435596428,约 7 个 30 m 像元，不是 1 像元
+same_channel_comp,31.0,源区/口岸同属主沟分量 31/31
+z_src_m,5158.3896484375,冰川 DEM 源区冰面高程
+n_glacier_px,7152.0,冰川有效像元
+n_watch_px,716.0,"watch 像元 = I_src≥I_src,c，占 10.01%"
+z_watch_min_m,3994.263916015625,watch 区高程范围（源区位置 MC）
+z_watch_max_m,5987.1220703125,
+z_port_m,1788.47607421875,DEM 口岸高程
+z_d8_sink_m,1606.668701171875,纯 D8 入洼点高程
+z_basin_min_m,1241.022216796875,扩展 DEM 最低点
+d8_over_straight_ratio,1.898864828023727,沿程/直线比；L=ΔH/tanα 是沿程长度，应与 28.43 km 比较，14.97 km 仅保守参照
+dh_src_port_m,3369.91357421875,
+dh_src_sink_m,3551.720947265625,
+dh_src_basinmin_m,3917.367431640625,
+full_chain_gt_100km,100.0,殷跃平 2026：整条跨境链沿程影响 >100 km，是全链上界，不是源区—口岸距离下界
+erosion_volume_m3,58600000.0,两河段累计侵蚀量，不是距离
+impact_speed_ms,67.0,源区撞击速度（文献）
+port_speed_ms,22.0,口岸平均流速（文献）
+fluidization_s,100.0,整体失稳后约 100 s 进入高度流态化
+distance_in_100s_at_67ms_km,6.7,运动学一致性检查，不作距离下界
+usable_non_rain_points,41.0,冰水混合 25 + 冰雪融水 16；冰湖溃决 2 个单列
+lake_outburst_points,2.0,Q2 明确数据不足、不建独立触发源

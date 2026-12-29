@@ -1,0 +1,89 @@
+section,item,value,note
+time,q_q2_max_abs_diff,9.8879238130678e-17,610 个背景 09:00 日值上复现 Q2 p_ice
+time,n_background_days,610,2021–2025 年 6–9 月 09:00
+time,q_src_event,0.07263504288224513,事件 09:00 的冰崩链软风险
+time,event_offset_h,1.5,T*=10:30 与评估状态 09:00 的偏移；提前量按 T*=10:30 计
+time,timezone_uncertainty_h,1.0,时区不确定性单独报告，不并入区间
+time,pdd_memory_h,168,PDD_7 记忆长度
+time,horizon_over_memory,0.7142857142857143,<1：120 h 短于 168 h 记忆，只能称 nowcast 升级，不是 5 d 天气预报
+time,q_percentile_event,0.8016393442622951,背景 09:00 日值百分位
+time,q_bg_p50,0.04462399680722835,
+time,q_bg_p90,0.08044832736859536,Q2 q90 分级阈值
+time,q_bg_p95,0.0868996280626701,
+time,q_bg_p99,0.09729483039259312,
+time,hard_watch_event,0,"I_src=0.876818 < I_src,c=0.900014"
+time,hard_melt_event,0,API=23.718≥23.059 但 PDD7=35.978<37.232
+time,pdd7_event,35.97760432942708,与 Q2 同高程 5158.4 m
+time,pdd_peak_pm120,36.248437662760416,观测峰值 2026-08-26 17:00:00
+time,pdd_peak_pre120_time,2026-08-26 02:00,事件前 120 h 观测峰值（与 T_peak 定义一致）
+time,diag_peak_time,2026-08-26 02:00,事件前 120 h 条件 pmf 峰值
+time,diag_median_time,2026-08-24 01:00,
+time,diag_ci_lo,2026-08-21 12:00,条件区间，非无条件 CI
+time,diag_ci_hi,2026-08-26 07:00,条件区间，非无条件 CI
+time,diag_ci_width_h,115.0,时间分辨力诊断
+time,diag_peak_valley_ratio,1.1964312980468566,pmf 峰谷比
+time,forecast_peak_time,2026-08-26 10:00,集合条件 pmf 峰值
+time,forecast_median_time,2026-08-28 13:00,
+time,forecast_ci_lo,2026-08-26 11:00,条件区间
+time,forecast_ci_hi,2026-08-31 05:00,条件区间
+time,forecast_ci_width_h,114.0,
+time,forecast_pi24,0.24500884580519056,未来 24 h 条件概率（M=30 天气混合）
+time,joint_peak_time,2026-08-26 10:00,M×K 联合混合 p_all 峰值
+time,joint_median_time,2026-08-28 13:00,
+time,joint_ci_lo,2026-08-26 11:00,联合混合条件区间
+time,joint_ci_hi,2026-08-31 05:00,联合混合条件区间
+time,joint_ci_width_h,114.0,
+time,joint_pi24,0.24487370951187082,联合混合未来 24 h 条件概率
+time,ensemble_ess_weather,1.528202845742075,名义 M=30，30 段高度重叠
+time,ensemble_ess_joint,1.5488720495370976,M×K 综合评价（抽样估计）
+time,ensemble_var_weather_frac,0.0005033309954908704,方差分解：天气（M 成员）
+time,ensemble_var_param_frac,0.9994966690045092,方差分解：参数（K 组）
+time,ensemble_pmf_tv_param,0.00017956979558518332,主模型 vs 参数集合
+time,theta_warn,0.2,θ 固定为 0.20（业务阈值：未来 24 h 首次到达概率 ≥0.20），不按 TSS 重选
+time,first_warn_time,2026-08-21 09:00,首次 pi≥theta
+time,lead_time_lower_bound_h,121.5,到 T*=10:30 的提前量下界：窗口左端即已 pi≥theta，更早发布时刻未评估，故实际提前量≥此值
+time,event_warn_fraction,0.975609756097561,事件期 41 个发布时刻中 pi≥theta 的比例（1.0 表示阈值在整窗恒满足，提前量不可作技巧证据）
+time,q90_binary_watch_event,0,事件弱软 watch（80.2 百分位）
+time,n_backtest_windows,4880,5 年、6–9 月、3 h 发布
+time,n_crossing_events,5,2021–2025 留出年中 C_melt∨C_rain 首次跨越的年份数（独立 Ground Truth）
+time,coverage_gt_24h,1.0,提前 24 h 发布区间覆盖真实首次跨越时刻的比例（n=5）
+time,coverage_gt_48h,1.0,提前 48 h 发布区间覆盖真实首次跨越时刻的比例（n=5）
+time,coverage_gt_72h,1.0,提前 72 h 发布区间覆盖真实首次跨越时刻的比例（n=5）
+time,coverage_self_consistent,1.0,自洽回测覆盖率（点估计=中位数天然落入中央区间，已弃用为覆盖率结论）
+time,coverage_watch,1.0,仅 q≥q90 窗口的自洽条件覆盖率（弃用）
+time,coverage_binary_uncond,0.8561974267669981,二值软 watch 版本无条件覆盖率（弃用）
+time,brier_all,0.05468539421212574,24 h 二分类 Brier
+time,bss_all,-3.997236619258519,相对气候基准的 Brier 技巧分
+time,empty_skill_all,0.005532786885245833,∅ 判对率相对「恒判空」基准的增量
+time,c_conn_source_pixel,0.19275006651878357,源区像元值，仅尺度敏感性
+space,calibrated,0.0,未给 c1/c2/sigma，只作情景带，不报 95% 距离区间
+space,alpha_scenario_deg_min,3.0,最陡情景，距离最短
+space,alpha_scenario_deg_max,20.0,最缓情景，距离最长
+space,scenario_envelope_km_lo,7.547926848094188,α=20.0°（最短情景）的 p05；仅为情景带下界，不是 95% CI
+space,scenario_envelope_km_hi,83.33795922660258,α=3.0°（最长情景）的 p95；仅为情景带上界，不是 95% CI
+space,volume_m3,110000000.0,仅在给定 V 关系时进入公式
+space,n_mc,20000.0,
+space,ci95_available,0.0,travel-angle 的 c1/c2/sigma 未定；本表改用双端包络，见 double_envelope_*
+space,double_envelope_available,1.0,上端 Rickenmann MC + 下端 41 个非降雨型历史沟谷比值；不是本地 95% CI
+space,double_envelope_lo_km,7.01720241526256,ΔH_src-port / slope_p95；类比下界，不是 95% 分位
+space,double_envelope_hi_km,42.18619765904516,Rickenmann P97.5；跨机制经验外推
+space,rick_p025_km,22.9852872956008,Rickenmann MC
+space,rick_p50_km,31.11256748836659,Rickenmann MC
+space,rick_p975_km,42.18619765904516,Rickenmann MC
+space,rick_P_ge_port,1.0,源区—口岸直线 14.97 km
+space,rick_P_ge_d8,0.71675,源区—DEM 边界出口 28.43 km
+space,rick_P_ge_100km,0.0,全链 >100 km 仅作上下文
+space,rick_censor_d8_frac,0.71675,L≥28.43 km 记为触及 DEM 边界（删失）
+space,rick_watch_p50_km,29.872422696146742,源区高程取 Q2 watch 像元经验分布
+space,rick_watch_p975_km,41.81074295323846,
+space,rick_watch_P_ge_d8,0.61445,
+space,hist_non_rain_n,41.0,冰水混合 25 + 冰雪融水 16
+space,hist_slope_p95,0.4802360506074498,ΔH/L 的 P95
+space,hist_ratio_p05,2.082309311712649,L/ΔH 的 P5
+space,hist_ratio_p50,4.401072212741775,L/ΔH 的 P50
+space,hist_L_low_km,7.01720241526256,与 double_envelope_lo_km 相同
+space,hist_L_median_analogue_km,14.831232990835456,仅类比中位，不是下界
+space,rick_z_sigma_m,50.0,源区高程抽样标准差
+space,rick_volume_m3,110000000.0,对数正态 sigma=0.25
+space,rick_eps_sigma,0.15,乘性对数正态误差
+space,double_envelope_is_ci95,0.0,双端包络不冒充 95% 置信区间

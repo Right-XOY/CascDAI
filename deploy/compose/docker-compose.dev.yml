@@ -1,5 +1,22 @@
 name: cascdai
 
+x-app: &app
+  image: cascdai-backend:dev
+  env_file: ../../.env
+  environment: &env
+    SNAPSHOT_CONTRACT_PATH: /srv/contracts/snapshot.schema.json
+    AI_SERVICE_URL: http://ai-service:8100
+    NGINX_MEDIA: "1"
+    DJANGO_DEBUG: "false"
+  volumes:
+    - artifacts:/artifacts
+  depends_on: &ready
+    postgres: {condition: service_healthy}
+    rabbitmq: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    migrate: {condition: service_completed_successfully}
+  restart: unless-stopped
+
 services:
   postgres:
     image: postgis/postgis:16-3.4
@@ -9,84 +26,89 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ../../deploy/infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-    ports:
-      - "5432:5432"
+      - ../infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
+      test: ["CMD-SHELL","pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 4s
+      timeout: 4s
+      retries: 20
   rabbitmq:
     image: rabbitmq:3.13-management
+    hostname: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
-    ports:
-      - "5672:5672"
-      - "15672:15672"
+    volumes: ["rabbitmq:/var/lib/rabbitmq"]
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
+      test: ["CMD","rabbitmq-diagnostics","-q","ping"]
+      interval: 8s
+      timeout: 6s
+      retries: 20
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
-    volumes:
-      - ../../deploy/infra/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
-    ports:
-      - "6379:6379"
+    volumes: ["redis:/data"]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD","redis-cli","ping"]
       interval: 5s
       timeout: 3s
-      retries: 10
-
+      retries: 15
+  migrate:
+    <<: *app
+    restart: "no"
+    depends_on:
+      postgres: {condition: service_healthy}
+    command: ["python","manage.py","migrate","--noinput"]
   backend:
+    <<: *app
     build:
       context: ../..
       dockerfile: deploy/docker/backend/Dockerfile
-    env_file: ../../.env
-    environment:
-      SNAPSHOT_CONTRACT_PATH: /contracts/snapshot.schema.json
-    volumes:
-      - ../../backend:/app
-      - ../../contracts:/contracts:ro
-      - artifacts:/artifacts
-    ports:
-      - "8000:8000"
     depends_on:
-      postgres:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
-
+      <<: *ready
+      ai-service: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz',timeout=12)"]
+      interval: 30s
+      timeout: 15s
+      retries: 6
+  ai-service:
+    <<: *app
+    environment:
+      <<: *env
+      PGOPTIONS: "-c default_transaction_read_only=on"
+    volumes: []
+    command: ["uvicorn","casc_ai.main:app","--host","0.0.0.0","--port","8100"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8100/internal/v1/healthz')"]
+      interval: 6s
+      timeout: 5s
+      retries: 12
   worker:
+    <<: *app
+    command: ["celery","-A","config","worker","-Q","default,llm,report","-l","INFO","-c","${LLM_CONCURRENCY:-2}"]
+  worker-ml:
+    <<: *app
+    command: ["celery","-A","config","worker","-Q","analysis","-l","INFO","-c","1"]
+  worker-data:
+    <<: *app
+    command: ["celery","-A","config","worker","-Q","ingest","-l","INFO","-c","1"]
+  beat:
+    <<: *app
+    command: ["celery","-A","config","beat","-l","INFO","-s","/tmp/casc-beat"]
+  nginx:
+    image: cascdai-frontend:dev
     build:
-      context: ../..
-      dockerfile: deploy/docker/backend/Dockerfile
-    env_file: ../../.env
-    environment:
-      SNAPSHOT_CONTRACT_PATH: /contracts/snapshot.schema.json
+      context: ../../frontend
+      dockerfile: ../deploy/docker/frontend/Dockerfile
+    ports: ["127.0.0.1:${API_PORT:-8000}:80"]
     volumes:
-      - ../../backend:/app
-      - ../../contracts:/contracts:ro
-      - artifacts:/artifacts
+      - ../infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - artifacts:/artifacts:ro
     depends_on:
-      postgres:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    command: ["celery", "-A", "config", "worker", "-Q", "default,ingest,analysis,llm,report", "-l", "info"]
-
+      backend: {condition: service_healthy}
+    restart: unless-stopped
 volumes:
   pgdata:
   artifacts:
+  rabbitmq:
+  redis:

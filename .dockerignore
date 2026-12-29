@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+**/__pycache__
+**/*.sqlite3
+**/*.egg-info
+**/.pytest_cache
+artifacts
+backups
+frontend
+paper
+docs
+design

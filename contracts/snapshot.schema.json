@@ -1,0 +1,877 @@
+{
+  "$defs": {
+    "Artifact": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "format": {
+          "title": "Format",
+          "type": "string"
+        },
+        "storage_uri": {
+          "pattern": "^[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*\\.[a-z]+$",
+          "title": "Storage Uri",
+          "type": "string"
+        },
+        "checksum": {
+          "title": "Checksum",
+          "type": "string"
+        },
+        "size_bytes": {
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        },
+        "bounds": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bounds"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "format",
+        "storage_uri",
+        "checksum",
+        "size_bytes",
+        "metadata",
+        "bounds"
+      ],
+      "title": "Artifact",
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "disaster_type": {
+          "title": "Disaster Type",
+          "type": "string"
+        },
+        "event_time": {
+          "title": "Event Time",
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/Point"
+        },
+        "gully": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "chain_stages": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Chain Stages",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "disaster_type",
+        "event_time",
+        "location",
+        "gully",
+        "chain_stages"
+      ],
+      "title": "Event",
+      "type": "object"
+    },
+    "Forecast": {
+      "additionalProperties": false,
+      "properties": {
+        "conditional_interval": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Conditional Interval",
+          "type": "array"
+        },
+        "width_h": {
+          "title": "Width H",
+          "type": "integer"
+        },
+        "series": {
+          "items": {
+            "$ref": "#/$defs/Probability"
+          },
+          "minItems": 1,
+          "title": "Series",
+          "type": "array"
+        },
+        "pi24": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Pi24",
+          "type": "number"
+        },
+        "threshold": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Threshold",
+          "type": "number"
+        },
+        "earliest_crossing": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Earliest Crossing"
+        },
+        "lead_lower_bound_h": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lead Lower Bound H"
+        },
+        "coverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Coverage",
+          "type": "number"
+        },
+        "effective_members": {
+          "title": "Effective Members",
+          "type": "number"
+        },
+        "warning_fraction": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Warning Fraction",
+          "type": "number"
+        },
+        "envelope_km": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Envelope Km",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "conditional_interval",
+        "width_h",
+        "series",
+        "pi24",
+        "threshold",
+        "earliest_crossing",
+        "lead_lower_bound_h",
+        "coverage",
+        "effective_members",
+        "warning_fraction",
+        "envelope_km",
+        "limitations"
+      ],
+      "title": "Forecast",
+      "type": "object"
+    },
+    "Frame": {
+      "additionalProperties": false,
+      "properties": {
+        "time_s": {
+          "minimum": 0,
+          "title": "Time S",
+          "type": "number"
+        },
+        "front_km": {
+          "minimum": 0,
+          "title": "Front Km",
+          "type": "number"
+        },
+        "max_depth_m": {
+          "minimum": 0,
+          "title": "Max Depth M",
+          "type": "number"
+        },
+        "cv_mean": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Cv Mean",
+          "type": "number"
+        },
+        "phase": {
+          "title": "Phase",
+          "type": "string"
+        },
+        "mass_shares": {
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Mass Shares",
+          "type": "array"
+        }
+      },
+      "required": [
+        "time_s",
+        "front_km",
+        "max_depth_m",
+        "cv_mean",
+        "phase",
+        "mass_shares"
+      ],
+      "title": "Frame",
+      "type": "object"
+    },
+    "Meta": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm_version": {
+          "title": "Algorithm Version",
+          "type": "string"
+        },
+        "config_hash": {
+          "title": "Config Hash",
+          "type": "string"
+        },
+        "evaluation_time": {
+          "title": "Evaluation Time",
+          "type": "string"
+        },
+        "data_until": {
+          "title": "Data Until",
+          "type": "string"
+        },
+        "generated_at": {
+          "title": "Generated At",
+          "type": "string"
+        },
+        "dataset_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Dataset Ids",
+          "type": "array"
+        },
+        "is_scenario": {
+          "title": "Is Scenario",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "algorithm_version",
+        "config_hash",
+        "evaluation_time",
+        "data_until",
+        "generated_at",
+        "dataset_ids",
+        "is_scenario"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "Metric": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "threshold": {
+          "title": "Threshold",
+          "type": "number"
+        },
+        "trend": {
+          "$ref": "#/$defs/Trend"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/Sample"
+          },
+          "title": "History",
+          "type": "array"
+        }
+      },
+      "required": [
+        "value",
+        "threshold",
+        "trend",
+        "history"
+      ],
+      "title": "Metric",
+      "type": "object"
+    },
+    "Modules": {
+      "additionalProperties": false,
+      "properties": {
+        "signals": {
+          "$ref": "#/$defs/Signals"
+        },
+        "trigger": {
+          "$ref": "#/$defs/Trigger"
+        },
+        "forecast": {
+          "$ref": "#/$defs/Forecast"
+        },
+        "simulation": {
+          "$ref": "#/$defs/Simulation"
+        }
+      },
+      "required": [
+        "signals",
+        "trigger",
+        "forecast",
+        "simulation"
+      ],
+      "title": "Modules",
+      "type": "object"
+    },
+    "Point": {
+      "additionalProperties": false,
+      "properties": {
+        "lat": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "lon": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lon",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lat",
+        "lon"
+      ],
+      "title": "Point",
+      "type": "object"
+    },
+    "Probability": {
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "title": "Time",
+          "type": "string"
+        },
+        "probability": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Probability",
+          "type": "number"
+        },
+        "cdf": {
+          "maximum": 1.00000001,
+          "minimum": 0,
+          "title": "Cdf",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "probability",
+        "cdf"
+      ],
+      "title": "Probability",
+      "type": "object"
+    },
+    "Sample": {
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "title": "Time",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time",
+        "value"
+      ],
+      "title": "Sample",
+      "type": "object"
+    },
+    "Sensitivity": {
+      "additionalProperties": false,
+      "properties": {
+        "sample": {
+          "title": "Sample",
+          "type": "integer"
+        },
+        "mu": {
+          "title": "Mu",
+          "type": "number"
+        },
+        "xi": {
+          "title": "Xi",
+          "type": "number"
+        },
+        "E_s": {
+          "title": "E S",
+          "type": "number"
+        },
+        "E_w": {
+          "title": "E W",
+          "type": "number"
+        },
+        "runout_km": {
+          "minimum": 0,
+          "title": "Runout Km",
+          "type": "number"
+        },
+        "arrival_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Arrival S"
+        },
+        "final_cv": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Final Cv",
+          "type": "number"
+        }
+      },
+      "required": [
+        "sample",
+        "mu",
+        "xi",
+        "E_s",
+        "E_w",
+        "runout_km",
+        "arrival_s",
+        "final_cv"
+      ],
+      "title": "Sensitivity",
+      "type": "object"
+    },
+    "Signal": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "plain_name": {
+          "title": "Plain Name",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "window": {
+          "title": "Window",
+          "type": "string"
+        },
+        "current_value": {
+          "title": "Current Value",
+          "type": "number"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "rank": {
+          "title": "Rank",
+          "type": "integer"
+        },
+        "consensus": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Consensus",
+          "type": "number"
+        },
+        "background": {
+          "title": "Background",
+          "type": "number"
+        },
+        "direction": {
+          "title": "Direction",
+          "type": "string"
+        },
+        "trend": {
+          "$ref": "#/$defs/Trend"
+        },
+        "plain_meaning": {
+          "title": "Plain Meaning",
+          "type": "string"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/Sample"
+          },
+          "title": "History",
+          "type": "array"
+        },
+        "evidence": {
+          "additionalProperties": true,
+          "title": "Evidence",
+          "type": "object"
+        }
+      },
+      "required": [
+        "key",
+        "plain_name",
+        "category",
+        "window",
+        "current_value",
+        "unit",
+        "rank",
+        "consensus",
+        "background",
+        "direction",
+        "trend",
+        "plain_meaning",
+        "history",
+        "evidence"
+      ],
+      "title": "Signal",
+      "type": "object"
+    },
+    "Signals": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Signal"
+          },
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "items",
+        "method"
+      ],
+      "title": "Signals",
+      "type": "object"
+    },
+    "Simulation": {
+      "additionalProperties": false,
+      "properties": {
+        "tracks": {
+          "items": {
+            "$ref": "#/$defs/Track"
+          },
+          "minItems": 2,
+          "title": "Tracks",
+          "type": "array"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "target_km": {
+          "title": "Target Km",
+          "type": "number"
+        },
+        "reach_confirmed": {
+          "title": "Reach Confirmed",
+          "type": "boolean"
+        },
+        "scenario_params": {
+          "additionalProperties": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Scenario Params",
+          "type": "object"
+        },
+        "overrides": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Overrides",
+          "type": "object"
+        },
+        "sensitivity": {
+          "items": {
+            "$ref": "#/$defs/Sensitivity"
+          },
+          "minItems": 1,
+          "title": "Sensitivity",
+          "type": "array"
+        },
+        "scope": {
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tracks",
+        "target",
+        "target_km",
+        "reach_confirmed",
+        "scenario_params",
+        "overrides",
+        "sensitivity",
+        "scope"
+      ],
+      "title": "Simulation",
+      "type": "object"
+    },
+    "Track": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "runout_km": {
+          "title": "Runout Km",
+          "type": "number"
+        },
+        "final_cv": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Final Cv",
+          "type": "number"
+        },
+        "phase": {
+          "title": "Phase",
+          "type": "string"
+        },
+        "arrival_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Arrival S"
+        },
+        "reached": {
+          "title": "Reached",
+          "type": "boolean"
+        },
+        "timeline": {
+          "items": {
+            "$ref": "#/$defs/Frame"
+          },
+          "minItems": 1,
+          "title": "Timeline",
+          "type": "array"
+        },
+        "mass_residual": {
+          "title": "Mass Residual",
+          "type": "number"
+        }
+      },
+      "required": [
+        "key",
+        "runout_km",
+        "final_cv",
+        "phase",
+        "arrival_s",
+        "reached",
+        "timeline",
+        "mass_residual"
+      ],
+      "title": "Track",
+      "type": "object"
+    },
+    "Trend": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "enum": [
+            "up",
+            "down",
+            "flat",
+            "static"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "period": {
+          "title": "Period",
+          "type": "string"
+        },
+        "change_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Change Rate"
+        }
+      },
+      "required": [
+        "direction",
+        "period",
+        "change_rate"
+      ],
+      "title": "Trend",
+      "type": "object"
+    },
+    "Trigger": {
+      "additionalProperties": false,
+      "properties": {
+        "metrics": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Metric"
+          },
+          "title": "Metrics",
+          "type": "object"
+        },
+        "branches": {
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "title": "Branches",
+          "type": "object"
+        },
+        "rain": {
+          "additionalProperties": true,
+          "title": "Rain",
+          "type": "object"
+        },
+        "static": {
+          "additionalProperties": true,
+          "title": "Static",
+          "type": "object"
+        },
+        "soft_risk": {
+          "additionalProperties": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "title": "Soft Risk",
+          "type": "object"
+        },
+        "missing_fraction": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Missing Fraction",
+          "type": "number"
+        }
+      },
+      "required": [
+        "metrics",
+        "branches",
+        "rain",
+        "static",
+        "soft_risk",
+        "missing_fraction"
+      ],
+      "title": "Trigger",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {
+      "const": "1.0",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "event": {
+      "$ref": "#/$defs/Event"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    },
+    "modules": {
+      "$ref": "#/$defs/Modules"
+    },
+    "artifacts": {
+      "items": {
+        "$ref": "#/$defs/Artifact"
+      },
+      "title": "Artifacts",
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    }
+  },
+  "required": [
+    "contract_version",
+    "event",
+    "meta",
+    "modules",
+    "artifacts",
+    "limitations"
+  ],
+  "title": "Snapshot",
+  "type": "object"
+}
