@@ -178,70 +178,76 @@ async function test(row: Rule | Policy | Prompt) {
       </div>
     </section>
     <QueryState
+      layout="settings"
+      :stale="!!active.data.value"
       :loading="active.isLoading.value"
       :error="active.error.value"
       @retry="active.refetch()"
-    />
-    <section class="panel" v-if="rows.length">
-      <div class="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>名称</th>
-              <th>版本</th>
-              <th>状态</th>
-              <th>{{ tab === 'rules' ? '分档边界' : '主要内容' }}</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="r in rows" :key="r.id">
-              <td>
-                <strong>{{ 'plain_name' in r ? r.plain_name : 'name' in r ? r.name : r.key }}</strong>
-                <br />
-                <small>{{ scope(r) }}</small>
-              </td>
-              <td>v{{ r.version }}</td>
-              <td>
-                <span class="tag" :class="{ normal: r.is_active }">
-                  {{ r.is_active ? '已启用' : '未启用' }}
-                </span>
-              </td>
-              <td v-if="'bands' in r">
-                {{
-                  r.bands
-                    .slice(1)
-                    .map((b) => b.label + ' ' + num(b.value))
-                    .join(' / ')
-                }}
-                {{ r.unit }}
-                <br />
-                <small>{{ r.direction === 'higher_worse' ? '越高风险越大' : '越低风险越大' }}</small>
-              </td>
-              <td v-else-if="'levels' in r">
-                {{ r.levels.map((l) => l.label).join(' · ') }}　有效期 {{ r.window_rules.validity_h }} h
-              </td>
-              <td v-else>{{ r.description || '解读模板' }}</td>
-              <td>
-                <button class="text" @click="edit(r)">
-                  {{ auth.admin && latest(r) ? '编辑' : '查看' }}
-                </button>
-                <button
-                  v-if="tab !== 'templates'"
-                  :disabled="!app.snapshot || previewing || !policies.data.value?.length"
-                  class="text"
-                  @click="test(r)"
-                >
-                  预览
-                </button>
-                <button v-if="auth.admin && !r.is_active" class="text" @click="activate(r)">启用</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-    <div class="empty panel" v-else-if="active.data.value">该灾种还没有配置</div>
+    >
+      <section class="panel" v-if="rows.length">
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>名称</th>
+                <th>版本</th>
+                <th>状态</th>
+                <th>{{ tab === 'rules' ? '分档边界' : '主要内容' }}</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="r in rows" :key="r.id">
+                <td>
+                  <strong>{{ 'plain_name' in r ? r.plain_name : 'name' in r ? r.name : r.key }}</strong>
+                  <br />
+                  <small>{{ scope(r) }}</small>
+                </td>
+                <td>v{{ r.version }}</td>
+                <td>
+                  <span class="tag" :class="{ normal: r.is_active }">
+                    {{ r.is_active ? '已启用' : '未启用' }}
+                  </span>
+                </td>
+                <td v-if="'bands' in r">
+                  {{
+                    r.bands
+                      .slice(1)
+                      .map((b) => b.label + ' ' + num(b.value))
+                      .join(' / ')
+                  }}
+                  {{ r.unit }}
+                  <br />
+                  <small>{{ r.direction === 'higher_worse' ? '越高风险越大' : '越低风险越大' }}</small>
+                </td>
+                <td v-else-if="'levels' in r">
+                  {{ r.levels.map((l) => l.label).join(' · ') }}　有效期
+                  {{ r.window_rules.validity_h }} h
+                </td>
+                <td v-else>{{ r.description || '解读模板' }}</td>
+                <td>
+                  <button class="text" @click="edit(r)">
+                    {{ auth.admin && latest(r) ? '编辑' : '查看' }}
+                  </button>
+                  <button
+                    v-if="tab !== 'templates'"
+                    :disabled="!app.snapshot || previewing || !policies.data.value?.length"
+                    class="text"
+                    @click="test(r)"
+                  >
+                    预览
+                  </button>
+                  <button v-if="auth.admin && !r.is_active" class="text" @click="activate(r)">
+                    启用
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <div class="empty panel" v-else-if="active.data.value">该灾种还没有配置</div>
+    </QueryState>
     <ElDrawer
       :model-value="!!(rule || policy || template)"
       size="610px"

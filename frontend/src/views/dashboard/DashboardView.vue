@@ -1,19 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import {
-  Map,
-  Activity,
-  ArrowUpRight,
-  ChevronRight,
-  ChartSpline,
-  Ruler,
-  GitFork,
-  MoveRight,
-} from '@lucide/vue'
+import { Map, Activity, ArrowUpRight, ChevronRight, GitFork, MoveRight } from '@lucide/vue'
 import { useApp } from '@/stores/app'
 import { useReading } from '@/queries/disaster'
 import { num, period, time } from '@/utils/format'
 import WarningBanner from './WarningBanner.vue'
+import SignalModes from './SignalModes.vue'
 import SignalSparkline from './SignalSparkline.vue'
 import ChainStage from './ChainStage.vue'
 import DisasterMap from '@/components/map/DisasterMap.vue'
@@ -109,16 +101,7 @@ const day = (iso: string) => time(iso, true).slice(0, 5).replace('-', '/')
             </router-link>
           </div>
           <template v-if="p.signals.length">
-            <div class="modes" role="group" aria-label="信号显示方式">
-              <button :aria-pressed="showTrends" @click="showTrends = true">
-                <ChartSpline />
-                近期走势
-              </button>
-              <button :aria-pressed="!showTrends" @click="showTrends = false">
-                <Ruler />
-                阈值标尺
-              </button>
-            </div>
+            <SignalModes v-model="showTrends" />
             <div v-if="showTrends && signalError" class="notice">
               {{ signals ? '走势未更新' : '未能读取走势，已显示标尺' }}
               <button class="text" @click="reloadSignals()">重试</button>
@@ -161,9 +144,7 @@ const day = (iso: string) => time(iso, true).slice(0, 5).replace('-', '/')
 </template>
 <style scoped lang="scss">
 .dashboard {
-  grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
   font-family: 'Public Sans', 'Microsoft YaHei UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --pad: clamp(16px, 1.5vw, 24px);
   .panel {
     padding-block: 0;
     box-shadow: 0 2px 5px #12352c05;
@@ -275,40 +256,7 @@ const day = (iso: string) => time(iso, true).slice(0, 5).replace('-', '/')
     border-radius: 4px;
   }
 }
-.modes {
-  display: flex;
-  padding: 4px;
-  border-radius: 9px;
-  background: #f0f4f3;
-  button {
-    display: flex;
-    flex: 1;
-    place-content: center;
-    align-items: center;
-    gap: 7px;
-    font-weight: 550;
-    font-size: 13px;
-    min-height: 32px;
-    color: #526761;
-    border-radius: 6px;
-    svg {
-      width: 16px;
-      height: 16px;
-    }
-    &:hover {
-      color: var(--primary);
-    }
-    &[aria-pressed='true'] {
-      color: var(--primary);
-      background: white;
-      box-shadow: 0 1px 4px #183b3221;
-    }
-  }
-}
 @media (max-width: 1290px) {
-  .dashboard {
-    --gap: 16px;
-  }
   .chain-row li {
     flex-direction: column;
     font-size: 14px;
@@ -316,14 +264,8 @@ const day = (iso: string) => time(iso, true).slice(0, 5).replace('-', '/')
     gap: 1px;
   }
 }
-@media (max-width: 757px), (901px <= width < 962px) {
-  .dashboard {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 @media (min-width: 758px) and (max-height: 820px) {
   .dashboard {
-    --gap: 14px;
     .panel-title {
       min-height: 48px;
     }
@@ -340,8 +282,6 @@ const day = (iso: string) => time(iso, true).slice(0, 5).replace('-', '/')
 }
 @media (max-width: 600px) {
   .dashboard {
-    --pad: 14px;
-    --gap: 14px;
     .panel-title {
       min-height: 54px;
     }
@@ -356,9 +296,6 @@ const day = (iso: string) => time(iso, true).slice(0, 5).replace('-', '/')
       font-size: 13px;
       gap: 3px;
     }
-  }
-  .modes button {
-    min-height: 38px;
   }
 }
 </style>

@@ -10,10 +10,12 @@ import { invalidate } from '@/queries/queryClient'
 import { time } from '@/utils/format'
 import { confirmAction, fail, success } from '@/utils/feedback'
 import type { Disaster } from '@/types/models'
+import QueryState from '@/components/common/QueryState.vue'
 const app = useApp(),
   auth = useAuth()
 const {
   data: regions,
+  isLoading: loadingRegions,
   error: regionError,
   refetch: reloadRegions,
 } = useQuery({
@@ -114,30 +116,32 @@ async function remove(e: Disaster) {
     <p v-else-if="auth.admin && regions && !regions.length" class="notice">
       当前没有可选区域，请先在后端登记区域。
     </p>
-    <section v-for="e in list" :key="e.id" class="panel stack tight">
-      <div class="between wrap">
-        <h2>{{ e.name }}</h2>
-        <span class="tag" :class="{ normal: e.status === 'active' }">{{ names[e.status] }}</span>
-      </div>
-      <p class="muted row">
-        <MapPin />
-        {{ regions?.find((r) => r.id === e.region)?.name }} · {{ time(e.event_time) }} ·
-        {{ e.location.lon }}°, {{ e.location.lat }}°
-      </p>
-      <p v-if="e.description">{{ e.description }}</p>
-      <div class="wrap">
-        <router-link :to="'/events/' + e.id + '/overview'" class="text">
-          进入复盘
-          <ArrowRight />
-        </router-link>
-        <div class="spacer"></div>
-        <template v-if="auth.admin && e.status !== 'archived'">
-          <button class="btn" :disabled="!regions?.length" @click="edit(e)">编辑</button>
-          <button class="btn" @click="remove(e)">归档</button>
-        </template>
-      </div>
-    </section>
-    <div class="panel empty" v-if="!list.length">暂无匹配事件</div>
+    <QueryState layout="events" :loading="loadingRegions">
+      <section v-for="e in list" :key="e.id" class="panel stack tight">
+        <div class="between wrap">
+          <h2>{{ e.name }}</h2>
+          <span class="tag" :class="{ normal: e.status === 'active' }">{{ names[e.status] }}</span>
+        </div>
+        <p class="muted row">
+          <MapPin />
+          {{ regions?.find((r) => r.id === e.region)?.name }} · {{ time(e.event_time) }} ·
+          {{ e.location.lon }}°, {{ e.location.lat }}°
+        </p>
+        <p v-if="e.description">{{ e.description }}</p>
+        <div class="wrap">
+          <router-link :to="'/events/' + e.id + '/overview'" class="text">
+            进入复盘
+            <ArrowRight />
+          </router-link>
+          <div class="spacer"></div>
+          <template v-if="auth.admin && e.status !== 'archived'">
+            <button class="btn" :disabled="!regions?.length" @click="edit(e)">编辑</button>
+            <button class="btn" @click="remove(e)">归档</button>
+          </template>
+        </div>
+      </section>
+      <div class="panel empty" v-if="!list.length">暂无匹配事件</div>
+    </QueryState>
     <ElDialog
       :model-value="!!form"
       @close="form = undefined"

@@ -112,7 +112,6 @@ const chart = computed(() => {
             {{ win.code }} {{ win.label }} · {{ win.active ? '建议行动' : '备用预案' }}
           </h2>
           <p class="muted">{{ win.basis }}</p>
-          <div class="notice" v-if="win.notice">{{ win.notice }}</div>
           <div class="box" v-for="(a, i) in win.actions" :key="i">
             <strong>{{ a.priority }}. {{ a.text }}</strong>
             <p class="muted">责任提示 · {{ a.owner_hint }}</p>
@@ -146,10 +145,6 @@ const chart = computed(() => {
             <small>窗口内条件首达分布</small>
           </div>
           <BaseChart :option="chart" label="逐小时滚动累计条件首达占比" />
-          <p class="muted">
-            评估后 24 小时内的条件首达占比为
-            {{ pct(f.pi24) }}。曲线按截至各时刻的滚动时段累计，不能当作事件发生概率。
-          </p>
         </section>
       </div>
       <section class="panel stack tight">
@@ -161,9 +156,12 @@ const chart = computed(() => {
           <strong>{{ f.envelope_km.map((n) => num(n)).join(' – ') }} km</strong>
         </div>
         <DisasterMap v-if="overview.data.value" :artifacts="overview.data.value.plain.artifacts" />
-        <p class="muted">
-          范围由历史类比与跨机制外推得出。图中仅展示已有沟道及轨迹，无法据此推断实际淹没区域。
-        </p>
+        <div
+          v-else-if="overview.isLoading.value"
+          role="status"
+          aria-label="加载地图"
+          class="skeleton"
+        ></div>
         <details>
           <summary>专业依据</summary>
           <dl class="kv">

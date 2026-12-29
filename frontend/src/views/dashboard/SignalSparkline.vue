@@ -29,7 +29,7 @@ const chart = computed(() => {
 <template>
   <svg
     v-if="chart"
-    class="sparkline"
+    class="sparkline data-enter"
     viewBox="0 0 120 44"
     role="img"
     :aria-label="chart.label"

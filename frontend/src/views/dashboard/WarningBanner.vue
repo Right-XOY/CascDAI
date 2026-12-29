@@ -26,7 +26,7 @@ const current = computed(() => props.value.windows.find((w) => w.active && w.cod
       </div>
     </div>
     <div class="summary">
-      <strong>{{ value.plain_summary }}</strong>
+      <strong v-if="detail">{{ value.plain_summary }}</strong>
       <div class="row">
         <Clock3 />
         {{ current ? '行动窗口' : '暂无开启的行动窗口' }}
@@ -102,8 +102,10 @@ small {
   color: var(--ink);
   font-size: 16px;
   line-height: 1.7;
-  .row {
+  strong + .row {
     margin-top: 4px;
+  }
+  .row {
     color: #665d54;
     font-size: 13px;
     gap: 6px;

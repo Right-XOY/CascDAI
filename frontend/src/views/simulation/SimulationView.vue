@@ -69,7 +69,6 @@ async function run(mode: 'quick' | 'heavy', input: Params) {
 <template>
   <ReadingPanel :loading="isLoading" :error="error" :data="data" @retry="refetch()">
     <template v-if="data">
-      <div class="notice">情景推演仅供历史对照，不能用于预报。{{ data.technical.simulation.scope }}</div>
       <div class="grid simulation">
         <div class="stack">
           <section class="panel stack tight" style="flex: 1">
@@ -145,20 +144,7 @@ async function run(mode: 'quick' | 'heavy', input: Params) {
           </select>
         </div>
         <BaseChart :option="chart" label="敏感性样本中参数与运动距离的散点分布" />
-        <small>
-          横轴为{{ params[param] }}，纵轴为运动距离。多个参数共同变化，不能由此推断单一参数的因果作用。
-        </small>
       </section>
     </template>
   </ReadingPanel>
 </template>
-<style scoped>
-.simulation {
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 32%);
-}
-@media (max-width: 1040px) {
-  .simulation {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-</style>

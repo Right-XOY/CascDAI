@@ -1,6 +1,13 @@
 <script setup lang="ts">
-import { computed, watch, ref } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { computed, watch, ref, onBeforeUnmount, shallowRef } from 'vue'
+import {
+  useRouter,
+  useRoute,
+  onBeforeRouteUpdate,
+  type RouteLocationNormalized,
+  isNavigationFailure,
+  NavigationFailureType,
+} from 'vue-router'
 import {
   LayoutDashboard,
   ChartNoAxesCombined,
@@ -32,6 +39,7 @@ import { invalidate } from '@/queries/queryClient'
 import { confirmAction, success, fail } from '@/utils/feedback'
 import { post } from '@/api/client'
 import QueryState from '@/components/common/QueryState.vue'
+import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
 import IcpFooter from '@/components/common/IcpFooter.vue'
 const auth = useAuth(),
   app = useApp(),
@@ -61,7 +69,37 @@ const nav = computed(() => [
     ] as const,
   },
 ])
-const eventPage = computed(() => !!route.params.eventId)
+// Lazy views resolve before the router commits. Skip the placeholder for a same-frame navigation.
+const pending = shallowRef<RouteLocationNormalized>()
+let destination: RouteLocationNormalized | undefined
+onBeforeRouteUpdate((to, from) => {
+  if (to.name === from.name || !to.meta.title) return
+  app.menu = false
+  destination = to
+  requestAnimationFrame(() => {
+    if (destination === to) pending.value = to
+  })
+})
+function clearPending() {
+  destination = undefined
+  pending.value = undefined
+}
+const stopAfter = router.afterEach((to, _, failure) => {
+  // Clicking the current link cancels a pending import without committing another route.
+  if (destination === to || !failure || isNavigationFailure(failure, NavigationFailureType.duplicated))
+    clearPending()
+})
+const stopError = router.onError((_, to) => {
+  if (destination === to) clearPending()
+})
+onBeforeUnmount(() => {
+  clearPending()
+  stopAfter()
+  stopError()
+})
+const page = computed(() => pending.value ?? route)
+const eventPage = computed(() => !!page.value.params.eventId)
+const waiting = computed(() => !!pending.value || app.loading || (route.name === 'home' && !app.error))
 watch(
   () => [route.name, app.loading, app.id, app.error],
   () => {
@@ -76,11 +114,12 @@ watch(
 )
 function changeEvent(event: Event) {
   const eventId = (event.target as HTMLSelectElement).value
-  if (route.name === 'data' || route.name === 'settings') {
-    void router.push({ query: { event: eventId } })
+  const name = page.value.name
+  if (name === 'data' || name === 'settings') {
+    void router.push({ name, query: { event: eventId } })
     return
   }
-  void router.push({ name: eventPage.value ? route.name! : 'event-overview', params: { eventId } })
+  void router.push({ name: eventPage.value ? name! : 'event-overview', params: { eventId } })
 }
 function changeVersion(event: Event) {
   const snapshot = (event.target as HTMLSelectElement).value
@@ -99,8 +138,14 @@ async function activate() {
     fail(e)
   }
 }
+const refreshCycleMs = 800
 async function refresh() {
+  if (refreshing.value) return
   refreshing.value = true
+  // Start the minimum interval on the first frame, in parallel with the requests.
+  const firstCycle = new Promise<void>((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve, refreshCycleMs))
+  })
   try {
     await invalidate(
       'events',
@@ -118,6 +163,7 @@ async function refresh() {
       'accounts',
     )
   } finally {
+    await firstCycle
     refreshing.value = false
   }
 }
@@ -145,6 +191,7 @@ async function logout() {
             <router-link
               v-if="app.id || !name.startsWith('event-')"
               :to="app.link(name)"
+              :class="{ selected: name === page.name }"
               :aria-label="label"
               :title="label"
             >
@@ -215,10 +262,10 @@ async function logout() {
           <strong>{{ time(app.snapshot.evaluation_time) }}</strong>
         </div>
       </header>
-      <main id="workspace" :key="route.name">
-        <div class="page-heading between" v-if="route.meta.title">
+      <main id="workspace" :key="page.name">
+        <div class="page-heading between" v-if="page.meta.title">
           <div class="row">
-            <h1>{{ route.meta.title }}</h1>
+            <h1>{{ page.meta.title }}</h1>
             <span class="tag history" v-if="eventPage">
               <History />
               历史复盘
@@ -235,19 +282,19 @@ async function logout() {
               aria-label="刷新数据"
               title="刷新数据"
               @click="refresh"
+              :aria-busy="refreshing"
               :disabled="refreshing"
             >
-              <RefreshCw :class="{ spin: refreshing }" />
+              <RefreshCw
+                :class="{ spin: refreshing }"
+                :style="{ animationDuration: refreshCycleMs + 'ms' }"
+              />
             </button>
           </div>
         </div>
-        <QueryState
-          :loading="app.loading"
-          :error="app.error"
-          :stale="!!app.snapshot"
-          @retry="app.reload"
-        />
-        <template v-if="!app.loading && (!app.error || app.snapshot)">
+        <LoadingSkeleton v-if="waiting" :layout="String(page.name)" full-page />
+        <QueryState v-else :error="app.error" :stale="!!app.snapshot" @retry="app.reload" />
+        <template v-if="!waiting && (!app.error || app.snapshot)">
           <section v-if="eventPage && !app.current" class="empty panel">
             事件不存在
             <router-link to="/events" class="btn">返回事件列表</router-link>

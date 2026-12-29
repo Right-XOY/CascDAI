@@ -72,34 +72,41 @@ function exportReport(id: string) {
       正在{{ status }}… {{ job?.progress || 0 }}%
     </div>
     <div class="error" role="alert" v-if="jobError">{{ jobError }}，请重试</div>
-    <QueryState :loading="isLoading" :error="error" @retry="refetch()" />
-    <section class="panel" v-if="data">
-      <div class="empty" v-if="!data.count">
-        <FileText />
-        此事件还没有报告
-      </div>
-      <div class="report between wrap" v-for="r in data.results" :key="r.id">
-        <div class="row">
+    <QueryState
+      layout="event-reports"
+      :loading="isLoading"
+      :error="error"
+      :stale="!!data"
+      @retry="refetch()"
+    >
+      <section class="panel" v-if="data">
+        <div class="empty" v-if="!data.count">
           <FileText />
-          <div>
-            <h3>{{ r.title }}</h3>
-            <small>
-              {{ time(r.created_at) }}　{{
-                r.generated_by === 'llm' ? '模型生成' : '自动降级生成 · 模板'
-              }}　{{ r.status === 'ready' ? '已完成' : r.status }}
-            </small>
+          此事件还没有报告
+        </div>
+        <div class="report between wrap" v-for="r in data.results" :key="r.id">
+          <div class="row">
+            <FileText />
+            <div>
+              <h3>{{ r.title }}</h3>
+              <small>
+                {{ time(r.created_at) }}　{{
+                  r.generated_by === 'llm' ? '模型生成' : '自动降级生成 · 模板'
+                }}　{{ r.status === 'ready' ? '已完成' : r.status }}
+              </small>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn" @click="selected = r.id">阅读</button>
+            <button class="btn" :disabled="busy" @click="exportReport(r.id)">
+              <Download />
+              导出
+            </button>
           </div>
         </div>
-        <div class="row">
-          <button class="btn" @click="selected = r.id">阅读</button>
-          <button class="btn" :disabled="busy" @click="exportReport(r.id)">
-            <Download />
-            导出
-          </button>
-        </div>
-      </div>
-      <Pager v-model="page" :count="data.count" :size="size" />
-    </section>
+        <Pager v-model="page" :count="data.count" :size="size" />
+      </section>
+    </QueryState>
     <ElDrawer
       :model-value="!!selected"
       title="报告阅读"

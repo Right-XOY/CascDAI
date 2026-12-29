@@ -54,7 +54,7 @@ const source = useQuery({
 </script>
 <template>
   <QueryState :loading="isLoading" :error="error" @retry="refetch()" />
-  <article v-if="data && sections" class="stack">
+  <article v-if="data && sections" class="stack data-enter">
     <h2>{{ data.title }}</h2>
     <div class="notice">{{ sections.notice }}</div>
     <small>
@@ -96,7 +96,7 @@ const source = useQuery({
         :error="source.error.value"
         @retry="source.refetch()"
       />
-      <pre v-if="source.data.value">{{ source.data.value }}</pre>
+      <pre v-if="source.data.value" class="data-enter">{{ source.data.value }}</pre>
     </section>
   </article>
 </template>

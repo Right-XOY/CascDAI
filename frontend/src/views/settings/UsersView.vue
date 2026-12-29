@@ -67,35 +67,36 @@ async function save() {
         新建账号
       </button>
     </div>
-    <QueryState :error="error" :loading="isLoading" @retry="refetch()" />
-    <div class="scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>用户名</th>
-            <th>显示名</th>
-            <th>单位</th>
-            <th>角色</th>
-            <th>状态</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="a in data" :key="a.id">
-            <td>{{ a.username }}</td>
-            <td>{{ a.display_name || '—' }}</td>
-            <td>{{ a.org || '—' }}</td>
-            <td>{{ roles[a.role] }}</td>
-            <td>
-              <span class="tag" :class="{ normal: a.is_active }">
-                {{ a.is_active ? '启用' : '停用' }}
-              </span>
-            </td>
-            <td><button class="text" @click="edit(a)">编辑</button></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <QueryState layout="users" :error="error" :loading="isLoading" :stale="!!data" @retry="refetch()">
+      <div class="scroll" v-if="data">
+        <table>
+          <thead>
+            <tr>
+              <th>用户名</th>
+              <th>显示名</th>
+              <th>单位</th>
+              <th>角色</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="a in data" :key="a.id">
+              <td>{{ a.username }}</td>
+              <td>{{ a.display_name || '—' }}</td>
+              <td>{{ a.org || '—' }}</td>
+              <td>{{ roles[a.role] }}</td>
+              <td>
+                <span class="tag" :class="{ normal: a.is_active }">
+                  {{ a.is_active ? '启用' : '停用' }}
+                </span>
+              </td>
+              <td><button class="text" @click="edit(a)">编辑</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </QueryState>
     <ElDialog
       :model-value="!!form"
       @close="

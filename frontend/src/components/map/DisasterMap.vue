@@ -255,7 +255,7 @@ onBeforeUnmount(() => {
           </feComponentTransfer>
         </filter>
       </svg>
-      <div class="plane" :style="plane" v-if="loaded && terrain">
+      <div class="plane data-enter" :style="plane" v-if="loaded && terrain">
         <img
           v-show="toggles.terrain"
           class="hill"
@@ -313,10 +313,11 @@ onBeforeUnmount(() => {
         <button class="icon" aria-label="缩小" @click="zoom(-0.5)"><Minus /></button>
         <button class="icon" aria-label="重置地图" @click="fit"><LocateFixed /></button>
       </div>
-      <div v-if="!loaded" :class="failed ? 'empty' : 'skeleton'">
-        {{ failed || '加载地图…' }}
-        <button v-if="failed" @click="load" class="btn">重试</button>
+      <div v-if="failed" class="empty">
+        {{ failed }}
+        <button @click="load" class="btn">重试</button>
       </div>
+      <div v-else-if="!loaded" class="skeleton" role="status" aria-label="加载地图"></div>
     </div>
     <div v-if="overview" class="map-caption wrap">
       <div class="tracks wrap" v-if="loaded" role="group" aria-label="轨迹图层">
@@ -415,6 +416,7 @@ onBeforeUnmount(() => {
 .terrain > .skeleton {
   position: absolute;
   inset: 0;
+  min-height: 0;
   width: 100%;
   height: 100%;
 }

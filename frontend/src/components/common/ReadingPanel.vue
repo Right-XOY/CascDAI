@@ -17,20 +17,29 @@ function revealSources(event: Event) {
 }
 </script>
 <template>
-  <QueryState :error="error" :stale="!!data" :loading="loading" @retry="$emit('retry')" />
-  <div class="stack" v-if="data">
-    <slot />
-    <details class="sources" @toggle="revealSources">
-      <summary>
-        数据与局限　·　快照 v{{ data.snapshot_version }}　·　策略 v{{ data.policy_version }}
-      </summary>
-      <p>评估时刻 {{ time(data.evaluation_time) }}　数据截至 {{ time(data.data_until) }}（北京时间）</p>
-      <ul>
-        <li v-for="s in data.limitations" :key="s">{{ s }}</li>
-      </ul>
-      <p>阈值摘要 {{ data.threshold_digest }}</p>
-    </details>
-  </div>
+  <QueryState
+    :layout="String($route.name)"
+    :error="error"
+    :stale="!!data"
+    :loading="loading"
+    @retry="$emit('retry')"
+  >
+    <template v-if="data">
+      <slot />
+      <details class="sources" @toggle="revealSources">
+        <summary>
+          数据与局限　·　快照 v{{ data.snapshot_version }}　·　策略 v{{ data.policy_version }}
+        </summary>
+        <p>
+          评估时刻 {{ time(data.evaluation_time) }}　数据截至 {{ time(data.data_until) }}（北京时间）
+        </p>
+        <ul>
+          <li v-for="s in data.limitations" :key="s">{{ s }}</li>
+        </ul>
+        <p>阈值摘要 {{ data.threshold_digest }}</p>
+      </details>
+    </template>
+  </QueryState>
 </template>
 <style scoped>
 .sources {

@@ -71,7 +71,8 @@ test('复盘、标尺、预警、试算与报告导出', async ({ page }, info) 
   await expect(menu(page, '规则与策略')).toHaveCount(0)
   await expect(page.getByText('L2 警戒', { exact: true })).toBeVisible()
   await expect(page.locator('.keys .signal .tag, .app-note')).toHaveCount(0)
-  await expect(page.getByText(/参考轨末态|距离包络无法确认口岸可达/)).toHaveCount(0)
+  await expect(page.getByText(/参考轨末态|距离包络无法确认口岸可达|历史回放评估为/)).toHaveCount(0)
+  await expect(page.locator('.banner .summary')).toContainText('行动窗口')
   await expect(page.locator('.keys .sparkline')).toHaveCount(5)
   await page.screenshot({
     path: info.outputPath('overview.png'),
@@ -89,18 +90,27 @@ test('复盘、标尺、预警、试算与报告导出', async ({ page }, info) 
   await page.keyboard.press('Escape')
   await menu(page, '预警与行动').click()
   await expect(page.getByText('核对预案并通知责任人', { exact: false })).toBeVisible()
-  await page.screenshot({ path: info.outputPath('warning.png') })
+  await expect(page.locator('.banner .summary')).toContainText('历史回放评估为')
+  await expect(page.getByText(/示例内容，待专家审核|滚动时段累计|无法据此推断/)).toHaveCount(0)
+  await expect(page.getByRole('img', { name: '逐小时滚动累计条件首达占比' })).toBeVisible()
+  await expect(page.locator('.loading-skeleton')).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('warning.png'), animations: 'disabled' })
   await page.getByRole('button', { name: /L3 紧急/ }).click()
   await expect(page.getByText('备用预案', { exact: false })).toBeVisible()
   await menu(page, '链式推演').click()
   await click(page, '播放流深')
+  await expect(page.getByText(/情景推演仅供历史对照|不能由此推断单一参数/)).toHaveCount(0)
   await expect(page.locator('.simulation form > small')).toHaveCount(0)
   await expect(page.getByText('60 s', { exact: true })).toBeVisible()
   await click(page, '暂停')
   await click(page, '开始试算')
   await expect(page.getByText(/采用样本/)).toBeVisible()
   await expect(page.locator('.pin.trial')).toBeInViewport({ ratio: 1 })
-  await page.screenshot({ path: info.outputPath('simulation.png'), fullPage: true })
+  await page.screenshot({
+    path: info.outputPath('simulation.png'),
+    fullPage: true,
+    animations: 'disabled',
+  })
   await menu(page, '解读报告').click()
   await click(page, '生成报告')
   await expect(page.getByText('01　态势摘要')).toBeVisible({ timeout: 20000 })
@@ -125,8 +135,10 @@ async function checkOverview(page: Page) {
   const ticks = signals.getByRole('button', { name: '阈值标尺' })
   await ticks.press('Enter')
   await expect(ticks).toBeFocused()
+  await expect(ticks).toHaveAttribute('aria-pressed', 'true')
   await expect(signals.locator('.scale')).toHaveCount(5)
   await click(page, '近期走势')
+  await expect(ticks).toHaveAttribute('aria-pressed', 'false')
   await expect(signals.locator('.sparkline')).toHaveCount(5)
 
   const track = page.getByRole('button', { name: '保守轨', exact: true })
@@ -148,6 +160,48 @@ async function checkOverview(page: Page) {
   await expect(page.getByRole('heading', { name: '预警与行动' })).toBeVisible()
   await menu(page, '态势总览').click()
 }
+test('刷新至少转一圈，阻止连点，慢请求失败后恢复', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await signIn(page)
+  const refresh = page.getByRole('button', { name: '刷新数据' })
+  let requests = 0
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/overview')) requests++
+  })
+  const cycle = await refresh.evaluate(async (element) => {
+    const button = element as HTMLButtonElement
+    const start = performance.now()
+    button.click()
+    button.click()
+    await new Promise(requestAnimationFrame)
+    const spinning =
+      button.disabled && getComputedStyle(button.querySelector('svg')!).animationName === 'spin'
+    while (button.disabled) await new Promise(requestAnimationFrame)
+    return { spinning, elapsed: performance.now() - start }
+  })
+  expect(cycle.spinning).toBe(true)
+  expect(cycle.elapsed).toBeGreaterThanOrEqual(800)
+  expect(requests).toBe(1)
+
+  await menu(page, '预警与行动').click()
+  await expect(page.getByRole('heading', { name: '风险走势' })).toBeVisible()
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/v1/events/*/warning?*', async (route) => {
+    await pending
+    await route.fulfill({ status: 404 })
+  })
+  try {
+    await refresh.click()
+    await page.waitForTimeout(900)
+    await expect(refresh).toBeDisabled()
+    await expect(refresh.locator('svg')).toHaveCSS('animation-name', 'spin')
+  } finally {
+    release()
+  }
+  await expect(page.getByRole('alert')).toContainText('正在显示上次读取的数据')
+  await expect(refresh).toBeEnabled()
+})
 test('页底数据说明随箭头展开和收起，支持键盘与减少动态效果', async ({ page }) => {
   await page.setViewportSize({ width: 1143, height: 719 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -212,6 +266,41 @@ test('侧栏收放、跨页动效与减少动态效果偏好', async ({ page }) 
   await expect(page.locator('.work')).toHaveCSS('margin-left', '76px')
   await expect(zoom).toHaveCSS('flex-direction', 'row')
   await expect(page.locator('.pin.source')).toBeInViewport()
+  await test.step('等待推演接口时以卡片占位，数据就绪后淡入', async () => {
+    let release!: () => void
+    const ready = new Promise<void>((resolve) => (release = resolve))
+    await page.route(
+      '**/api/v1/events/*/simulation?*',
+      async (route) => {
+        await ready
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    const skeleton = workspace.locator('.query-body .loading-skeleton[data-layout="event-simulation"]')
+    const shimmer = () =>
+      skeleton.evaluate((element) => {
+        const style = getComputedStyle(element, '::after')
+        return [style.animationName, style.animationDuration, style.animationIterationCount]
+      })
+    try {
+      await menu(page, '链式推演').click()
+      await expect(skeleton).toBeVisible()
+      await expect(skeleton.locator('.simulation .panel')).toHaveCount(4)
+      await expect(workspace).toHaveCSS('animation-name', 'page-enter')
+      expect(await shimmer()).toEqual(['shimmer', '1.2s', 'infinite'])
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      expect((await shimmer())[0]).toBe('none')
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+    } finally {
+      release()
+    }
+    const content = workspace.locator('.query-result')
+    await expect(content).toHaveCSS('animation-name', 'content-in')
+    await expect(content).toHaveCSS('animation-duration', '0.3s')
+    await expect(content).toHaveCSS('opacity', '1')
+    await expect(skeleton).toHaveCount(0)
+  })
   await menu(page, '信号与阈值').click()
   await expect(workspace).toHaveCSS('animation-name', 'page-enter')
   await expect(page.locator('.signal .tag').first()).toBeVisible()
@@ -225,10 +314,15 @@ test('侧栏收放、跨页动效与减少动态效果偏好', async ({ page }) 
   await expect(sidebar).toBeHidden()
   await expect(page.locator('.keys .signal')).toHaveCount(5)
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  const modes = page.getByRole('group', { name: '信号显示方式' })
+  await modes.getByRole('button', { name: '阈值标尺' }).press('Space')
+  await expect(page.locator('.keys .scale')).toHaveCount(5)
+  expect(await modes.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
   await click(page, '打开导航')
   await menu(page, '预警与行动').click()
   await expect(page.getByRole('heading', { name: '预警与行动' })).toBeVisible()
   await expect(workspace).toHaveCSS('animation-name', 'none')
+  await expect(workspace.locator('.query-result')).toHaveCSS('animation-name', 'none')
   await expect(sidebar).toBeHidden()
 })
 test('窄屏布局、受限页面和退出', async ({ page }, info) => {

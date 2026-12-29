@@ -98,29 +98,36 @@ async function save() {
         </button>
       </div>
     </div>
-    <QueryState :error="error" :loading="isLoading" @retry="refetch()" />
-    <div class="grid library">
-      <article v-for="c in cards" :key="c.id" class="panel stack tight">
-        <div class="between">
-          <small class="row">
-            <BookOpen />
-            {{ categories[c.category] }} · v{{ c.version }}
-          </small>
-          <button class="icon" v-if="auth.expert" :aria-label="'编辑' + c.title" @click="edit(c)">
-            <PencilLine />
-          </button>
-        </div>
-        <div class="wrap">
-          <h2>{{ c.title }}</h2>
-          <span class="tag watch" v-if="c.notice">{{ c.notice }}</span>
-        </div>
-        <p>{{ c.content }}</p>
-        <div class="wrap" v-if="c.metric_keys.length">
-          <span class="tag" v-for="k in c.metric_keys" :key="k">{{ k }}</span>
-        </div>
-      </article>
-    </div>
-    <div class="panel empty" v-if="data && !cards.length">未找到匹配卡片</div>
+    <QueryState
+      layout="knowledge"
+      :error="error"
+      :loading="isLoading"
+      :stale="!!data"
+      @retry="refetch()"
+    >
+      <div class="grid library">
+        <article v-for="c in cards" :key="c.id" class="panel stack tight">
+          <div class="between">
+            <small class="row">
+              <BookOpen />
+              {{ categories[c.category] }} · v{{ c.version }}
+            </small>
+            <button class="icon" v-if="auth.expert" :aria-label="'编辑' + c.title" @click="edit(c)">
+              <PencilLine />
+            </button>
+          </div>
+          <div class="wrap">
+            <h2>{{ c.title }}</h2>
+            <span class="tag watch" v-if="c.notice">{{ c.notice }}</span>
+          </div>
+          <p>{{ c.content }}</p>
+          <div class="wrap" v-if="c.metric_keys.length">
+            <span class="tag" v-for="k in c.metric_keys" :key="k">{{ k }}</span>
+          </div>
+        </article>
+      </div>
+      <div class="panel empty" v-if="data && !cards.length">未找到匹配卡片</div>
+    </QueryState>
     <ElDrawer
       :model-value="!!form"
       :title="form?.id ? '修订卡片 v' + form.version : '新建知识卡片'"
@@ -169,9 +176,6 @@ async function save() {
   </div>
 </template>
 <style scoped>
-.library {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 315px), 1fr));
-}
 article {
   overflow-wrap: anywhere;
 }

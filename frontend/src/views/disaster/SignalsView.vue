@@ -70,8 +70,3 @@ function open(metric?: string) {
     </ElDrawer>
   </ReadingPanel>
 </template>
-<style scoped>
-.signals {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-}
-</style>
