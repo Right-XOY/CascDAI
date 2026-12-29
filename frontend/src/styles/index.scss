@@ -430,15 +430,63 @@ tbody tr:hover {
   background: #fafcfb;
 }
 details {
+  --disclosure-motion: 240ms cubic-bezier(0.22, 0.75, 0.25, 1);
   padding: 14px 0;
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 28px;
   font-weight: 600;
+  list-style: none;
+  &::-webkit-details-marker {
+    display: none;
+  }
+  &::before {
+    content: '';
+    flex: 0 0 10px;
+    height: 7px;
+    background: currentColor;
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+  &:hover,
+  &:focus-visible {
+    color: var(--primary);
+  }
 }
 details[open] > summary {
   margin-bottom: 12px;
+  &::before {
+    transform: rotate(180deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  summary {
+    transition:
+      margin-bottom var(--disclosure-motion),
+      color 150ms;
+    &::before {
+      transition: transform var(--disclosure-motion);
+    }
+  }
+  details::details-content {
+    interpolate-size: allow-keywords;
+    block-size: 0;
+    overflow: clip;
+    overflow-clip-margin: 6px;
+    opacity: 0;
+    transition:
+      block-size var(--disclosure-motion),
+      opacity 180ms ease,
+      content-visibility 240ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
 }
 details p,
 li {
@@ -557,6 +605,10 @@ pre {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  summary,
+  summary::before {
+    transition-property: none;
+  }
   *,
   *::before,
   *::after {

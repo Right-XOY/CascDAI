@@ -32,6 +32,7 @@ import { invalidate } from '@/queries/queryClient'
 import { confirmAction, success, fail } from '@/utils/feedback'
 import { post } from '@/api/client'
 import QueryState from '@/components/common/QueryState.vue'
+import IcpFooter from '@/components/common/IcpFooter.vue'
 const auth = useAuth(),
   app = useApp(),
   router = useRouter(),
@@ -284,6 +285,7 @@ async function logout() {
           </template>
         </template>
       </main>
+      <IcpFooter />
     </div>
   </div>
 </template>

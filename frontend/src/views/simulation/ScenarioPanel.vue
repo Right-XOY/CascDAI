@@ -80,6 +80,9 @@ watch(values, () => emit('reset'), { deep: true })
   </form>
 </template>
 <style scoped>
+form {
+  justify-content: space-between;
+}
 input[type='number'] {
   width: 112px;
   padding: 4px 7px;

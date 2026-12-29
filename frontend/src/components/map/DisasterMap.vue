@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, useId, watch } from 'vue'
 import type { Map as MapLibre } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Layers, Plus, Minus, Scan, Play, Pause, LocateFixed } from '@lucide/vue'
@@ -7,7 +7,13 @@ import { blob } from '@/api/client'
 import type { Artifact, Point } from '@/types/models'
 import { useApp } from '@/stores/app'
 import { num } from '@/utils/format'
-const props = defineProps<{ artifacts: Artifact[]; playback?: boolean; estimate?: number }>()
+const props = defineProps<{
+  artifacts: Artifact[]
+  playback?: boolean
+  estimate?: number
+  overview?: boolean
+}>()
+const relief = useId()
 const app = useApp()
 const root = ref<HTMLDivElement>(),
   mapRoot = ref<HTMLDivElement>()
@@ -94,6 +100,18 @@ function labelStyle(point: Point) {
   return { left: x / 10 + '%', top: y / 10 + '%' }
 }
 const plane = ref({ width: '100%', height: '100%', transform: '' })
+// Horizontal distance at the midpoint of the snapshot, in the same projection as the overlay.
+const scale = computed(() => {
+  const km = 111.195 * (east - west) * Math.cos(((north + south) * Math.PI) / 360)
+  const pxPerKm = parseFloat(plane.value.width) / km
+  const maxLength = Math.min(88 / pxPerKm, km * 0.12)
+  const unit = 10 ** Math.floor(Math.log10(maxLength))
+  const length = unit * (maxLength >= 5 * unit ? 5 : maxLength >= 2 * unit ? 2 : 1)
+  return {
+    width: length * pxPerKm + 'px',
+    label: length < 1 ? Math.round(length * 1000) + ' m' : length + ' km',
+  }
+})
 let map: MapLibre | undefined,
   resize: ResizeObserver | undefined,
   fallbackZoom = 1
@@ -218,7 +236,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="map-block"
-    :class="{ expanded, 'play-map': playback }"
+    :class="{ expanded, 'play-map': playback, 'overview-map': overview }"
     @keydown.esc="
       () => {
         expanded = false
@@ -228,8 +246,23 @@ onBeforeUnmount(() => {
   >
     <div class="terrain" ref="root">
       <div class="engine" ref="mapRoot"></div>
+      <svg v-if="overview" width="0" height="0" aria-hidden="true" class="relief">
+        <filter :id="relief" color-interpolation-filters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues=".29 .43 .55 .69 .81 .91 .98" />
+            <feFuncG type="table" tableValues=".42 .57 .68 .77 .84 .91 .98" />
+            <feFuncB type="table" tableValues=".42 .55 .63 .70 .76 .83 .93" />
+          </feComponentTransfer>
+        </filter>
+      </svg>
       <div class="plane" :style="plane" v-if="loaded && terrain">
-        <img v-show="toggles.terrain" class="hill" :src="urls[terrain.name]" alt="快照地形山影" />
+        <img
+          v-show="toggles.terrain"
+          class="hill"
+          :src="urls[terrain.name]"
+          alt="快照地形山影"
+          :style="overview ? { filter: 'url(#' + relief + ')' } : undefined"
+        />
         <img
           v-if="toggles.depth && frames[frame] && urls[frames[frame].name]"
           :src="urls[frames[frame].name]"
@@ -247,6 +280,16 @@ onBeforeUnmount(() => {
           <span>{{ m.name }}</span>
         </div>
       </div>
+      <template v-if="overview && loaded">
+        <div class="north" aria-label="上北下南">
+          N
+          <svg viewBox="0 0 20 22" aria-hidden="true">
+            <path d="M10 0 19 22 10 17 1 22Z" fill="currentColor" />
+            <path d="M10 0 19 22 10 17Z" fill="#8ba09a" />
+          </svg>
+        </div>
+        <span class="map-scale" :style="{ width: scale.width }">{{ scale.label }}</span>
+      </template>
       <div class="map-controls">
         <button class="icon" aria-label="地图图层" :aria-expanded="layers" @click="layers = !layers">
           <Layers />
@@ -275,7 +318,26 @@ onBeforeUnmount(() => {
         <button v-if="failed" @click="load" class="btn">重试</button>
       </div>
     </div>
-    <div v-if="loaded" class="legend wrap">
+    <div v-if="overview" class="map-caption wrap">
+      <div class="tracks wrap" v-if="loaded" role="group" aria-label="轨迹图层">
+        <template v-for="k in ['channel', 'conservative', 'fluidized'] as const" :key="k">
+          <button
+            v-if="paths[k]"
+            class="row"
+            :aria-pressed="toggles[k]"
+            @click="toggles[k] = !toggles[k]"
+          >
+            <i :class="k"></i>
+            {{ labels[k] }}
+          </button>
+        </template>
+        <span v-if="toggles.depth && frames.length && !frameError">
+          {{ loadingFrames ? '流深加载中…' : '流深 ' + frames[frame].metadata.time_s + ' s' }}
+        </span>
+      </div>
+      <slot />
+    </div>
+    <div v-else-if="loaded" class="legend wrap">
       <template v-for="k in ['channel', 'conservative', 'fluidized'] as const" :key="k">
         <span v-if="toggles[k] && paths[k]" class="row">
           <i :class="k"></i>
@@ -509,6 +571,124 @@ onBeforeUnmount(() => {
 .map-block.expanded .terrain {
   min-height: min(65dvh, 62cqw);
 }
+.overview-map {
+  &:not(.expanded) {
+    margin-inline: calc(-1 * var(--pad));
+    .terrain {
+      border-radius: 0;
+      min-height: 47cqw;
+    }
+  }
+  .relief {
+    position: absolute;
+  }
+  .plane img.hill {
+    opacity: 1;
+    mix-blend-mode: normal;
+  }
+  .channel {
+    --path: #3a5762;
+  }
+  .fluidized {
+    --path: #e85f18;
+  }
+  .conservative {
+    --path: #006657;
+  }
+  .pin {
+    width: 17px;
+    height: 17px;
+    color: #006859;
+    &.source {
+      color: #ba480e;
+    }
+    span {
+      font-size: 13px;
+      padding: 4px 12px;
+      box-shadow: 0 1px 5px #132d2652;
+    }
+  }
+  .icon {
+    width: 35px;
+    min-height: 35px;
+  }
+}
+.north,
+.map-scale {
+  position: absolute;
+  pointer-events: none;
+  color: #183831;
+  display: grid;
+  justify-items: center;
+  text-shadow:
+    0 0 3px #fff,
+    1px 1px 3px #fff;
+}
+.north {
+  top: 14px;
+  left: 18px;
+  font-size: 13px;
+  font-weight: 750;
+  svg {
+    width: 19px;
+    filter: drop-shadow(0 1px 1px white);
+  }
+}
+.map-scale {
+  left: 16px;
+  bottom: 15px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  &::after {
+    content: '';
+    border: 2px solid currentColor;
+    border-top: 0;
+    width: 100%;
+    height: 4px;
+    filter: drop-shadow(0 0 2px white);
+  }
+}
+.map-caption {
+  padding: 8px var(--pad);
+  min-height: 56px;
+  justify-content: space-between;
+  gap: 2px 12px;
+  font-size: 12px;
+}
+@media (min-width: 758px) and (max-height: 820px) {
+  .overview-map:not(.expanded) .terrain {
+    min-height: min(44cqw, max(42cqw, 37dvh));
+  }
+  .map-caption {
+    padding-block: 4px;
+    min-height: 46px;
+  }
+}
+.tracks {
+  gap: 4px 14px;
+  button {
+    min-height: 36px;
+    gap: 5px;
+    &[aria-pressed='false'] {
+      color: var(--muted);
+      text-decoration: line-through;
+      i {
+        opacity: 0.3;
+      }
+    }
+    &:hover {
+      color: var(--primary);
+    }
+  }
+  i {
+    width: 22px;
+    border-top: 3px solid var(--path);
+    &.conservative {
+      border-top-style: dashed;
+    }
+  }
+}
 .switches {
   top: 39px;
   right: 0;
@@ -525,9 +705,10 @@ onBeforeUnmount(() => {
     text-align: center;
   }
 }
-@container (max-width: 560px) {
-  .terrain {
-    min-height: max(205px, 55cqw);
+// Keep controls in the same corner while the sidebar changes the map width.
+@media (max-width: 660px), (901px <= width <= 1250px) {
+  .north {
+    display: none;
   }
   .zoom {
     left: 10px;
@@ -535,6 +716,35 @@ onBeforeUnmount(() => {
     right: auto;
     bottom: auto;
     flex-direction: row;
+  }
+}
+@container (max-width: 640px) {
+  .overview-map .zoom {
+    top: 12px;
+    left: 10px;
+    bottom: auto;
+    right: auto;
+    flex-direction: row;
+  }
+  .north {
+    display: none;
+  }
+}
+@container (max-width: 560px) {
+  .overview-map:not(.expanded) .terrain {
+    min-height: 53cqw;
+  }
+  .map-caption {
+    padding-bottom: 12px;
+  }
+  .tracks {
+    gap: 2px 10px;
+    i {
+      width: 17px;
+    }
+  }
+  .terrain {
+    min-height: max(205px, 55cqw);
   }
   .legend {
     padding: 6px;
@@ -549,6 +759,40 @@ onBeforeUnmount(() => {
   .source span {
     top: 16px;
     left: -5px;
+  }
+}
+@container (max-width: 480px) {
+  .overview-map:not(.expanded) .terrain {
+    min-height: 58cqw;
+  }
+  .overview-map .switches {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    gap: 7px 14px;
+    padding: 10px;
+  }
+}
+@container (max-width: 410px) {
+  .overview-map {
+    .map-controls,
+    .zoom {
+      top: 7px;
+      gap: 3px;
+    }
+    .zoom {
+      left: 7px;
+    }
+    .map-controls {
+      right: 7px;
+    }
+    .icon {
+      width: 32px;
+      min-height: 32px;
+    }
+    .map-scale {
+      left: 10px;
+      bottom: 8px;
+    }
   }
 }
 </style>

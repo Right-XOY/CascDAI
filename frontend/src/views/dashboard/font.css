@@ -1,0 +1,8 @@
+/* Public Sans, SIL Open Font License. See /fonts/public-sans/OFL.txt. */
+@font-face {
+  font-family: 'Public Sans';
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url('/fonts/public-sans/public-sans.woff2') format('woff2');
+}
