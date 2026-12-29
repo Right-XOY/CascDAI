@@ -11,6 +11,7 @@ import { time, jobNames, jobStatus } from '@/utils/format'
 import { fail, success, confirmAction } from '@/utils/feedback'
 import type { Job, Dataset } from '@/types/models'
 import QueryState from '@/components/common/QueryState.vue'
+import TabFade from '@/components/common/TabFade.vue'
 import Pager from '@/components/common/Pager.vue'
 const app = useApp(),
   auth = useAuth(),
@@ -100,108 +101,110 @@ const duration = (j: Job) =>
     </div>
     <p v-if="busy" class="notice" role="status">任务执行中，请稍候…</p>
     <p v-if="jobError" class="error">{{ jobError }}</p>
-    <QueryState
-      layout="data"
-      :stale="!!active.data.value"
-      :loading="active.isLoading.value"
-      :error="active.error.value"
-      @retry="active.refetch()"
-    >
-      <div class="scroll" v-if="active.data.value?.count">
-        <table v-if="tab === 'jobs'">
-          <thead>
-            <tr>
-              <th>类型</th>
-              <th>创建时间</th>
-              <th>状态</th>
-              <th>进度</th>
-              <th>耗时</th>
-              <th>结果与操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="j in jobs.data.value?.results" :key="j.id">
-              <td>
-                {{ jobNames[j.job_type] || j.job_type }}
-                <br />
-                <small>#{{ j.id.slice(0, 8) }}</small>
-              </td>
-              <td>{{ time(j.created_at) }}</td>
-              <td>
-                <span class="tag" :class="j.status">{{ jobStatus[j.status] }}</span>
-              </td>
-              <td>{{ j.progress }}%</td>
-              <td>{{ duration(j) }}</td>
-              <td>
-                <p v-if="j.error_message">{{ j.error_message }}</p>
-                <router-link
-                  v-if="j.result.snapshot_id && auth.expert"
-                  class="text"
-                  :to="{
-                    name: 'event-simulation',
-                    params: { eventId: app.id },
-                    query: { snapshot: j.result.snapshot_id },
-                  }"
-                >
-                  快照 v{{ j.result.version }}
-                </router-link>
-                <router-link v-if="j.result.report_id" class="text" :to="app.link('event-reports')">
-                  报告列表
-                </router-link>
-                <template v-if="auth.expert">
-                  <button v-if="j.status === 'queued'" class="text" @click="action(j, 'cancel')">
-                    取消
-                  </button>
-                  <button
-                    v-if="['failed', 'succeeded'].includes(j.status)"
+    <TabFade :active="tab">
+      <QueryState
+        layout="data"
+        :stale="!!active.data.value"
+        :loading="active.isLoading.value"
+        :error="active.error.value"
+        @retry="active.refetch()"
+      >
+        <div class="scroll" v-if="active.data.value?.count">
+          <table v-if="tab === 'jobs'">
+            <thead>
+              <tr>
+                <th>类型</th>
+                <th>创建时间</th>
+                <th>状态</th>
+                <th>进度</th>
+                <th>耗时</th>
+                <th>结果与操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="j in jobs.data.value?.results" :key="j.id">
+                <td>
+                  {{ jobNames[j.job_type] || j.job_type }}
+                  <br />
+                  <small>#{{ j.id.slice(0, 8) }}</small>
+                </td>
+                <td>{{ time(j.created_at) }}</td>
+                <td>
+                  <span class="tag" :class="j.status">{{ jobStatus[j.status] }}</span>
+                </td>
+                <td>{{ j.progress }}%</td>
+                <td>{{ duration(j) }}</td>
+                <td>
+                  <p v-if="j.error_message">{{ j.error_message }}</p>
+                  <router-link
+                    v-if="j.result.snapshot_id && auth.expert"
                     class="text"
-                    @click="action(j, 'log')"
+                    :to="{
+                      name: 'event-simulation',
+                      params: { eventId: app.id },
+                      query: { snapshot: j.result.snapshot_id },
+                    }"
                   >
-                    日志
-                  </button>
-                  <button
-                    v-if="auth.admin && ['failed', 'cancelled'].includes(j.status)"
-                    class="text"
-                    :disabled="busy"
-                    @click="action(j, 'replay')"
-                  >
-                    重放
-                  </button>
-                </template>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <table v-else>
-          <thead>
-            <tr>
-              <th>数据集</th>
-              <th>类别</th>
-              <th>来源</th>
-              <th>状态</th>
-              <th>入库时间</th>
-              <th>详情</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="d in datasets.data.value?.results" :key="d.id">
-              <td>{{ d.name }}</td>
-              <td>{{ d.category }}</td>
-              <td>{{ name(d.source) }}</td>
-              <td>
-                <span class="tag" :class="d.status">
-                  {{ d.status === 'ready' ? '已就绪' : d.status }}
-                </span>
-              </td>
-              <td>{{ time(d.ingested_at) }}</td>
-              <td><button class="text" @click="detail = d">质量摘要</button></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="empty" v-else-if="active.data.value">该事件暂无记录</div>
-      <Pager v-model="page" :size="size" :count="active.data.value?.count || 0" />
-    </QueryState>
+                    快照 v{{ j.result.version }}
+                  </router-link>
+                  <router-link v-if="j.result.report_id" class="text" :to="app.link('event-reports')">
+                    报告列表
+                  </router-link>
+                  <template v-if="auth.expert">
+                    <button v-if="j.status === 'queued'" class="text" @click="action(j, 'cancel')">
+                      取消
+                    </button>
+                    <button
+                      v-if="['failed', 'succeeded'].includes(j.status)"
+                      class="text"
+                      @click="action(j, 'log')"
+                    >
+                      日志
+                    </button>
+                    <button
+                      v-if="auth.admin && ['failed', 'cancelled'].includes(j.status)"
+                      class="text"
+                      :disabled="busy"
+                      @click="action(j, 'replay')"
+                    >
+                      重放
+                    </button>
+                  </template>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <table v-else>
+            <thead>
+              <tr>
+                <th>数据集</th>
+                <th>类别</th>
+                <th>来源</th>
+                <th>状态</th>
+                <th>入库时间</th>
+                <th>详情</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="d in datasets.data.value?.results" :key="d.id">
+                <td>{{ d.name }}</td>
+                <td>{{ d.category }}</td>
+                <td>{{ name(d.source) }}</td>
+                <td>
+                  <span class="tag" :class="d.status">
+                    {{ d.status === 'ready' ? '已就绪' : d.status }}
+                  </span>
+                </td>
+                <td>{{ time(d.ingested_at) }}</td>
+                <td><button class="text" @click="detail = d">质量摘要</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="empty" v-else-if="active.data.value">该事件暂无记录</div>
+        <Pager v-model="page" :size="size" :count="active.data.value?.count || 0" />
+      </QueryState>
+    </TabFade>
     <ElDrawer
       :model-value="!!detail || !!log"
       :title="detail?.name || '任务日志'"

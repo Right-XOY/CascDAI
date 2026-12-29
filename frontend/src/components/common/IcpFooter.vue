@@ -9,7 +9,8 @@
 
 <style scoped>
 .icp {
-  text-align: center;
+  text-align: right;
+  padding-right: max(clamp(14px, 2.3vw, 40px), env(safe-area-inset-right));
   font-size: 13px;
   color: var(--muted);
   padding-bottom: max(12px, env(safe-area-inset-bottom));

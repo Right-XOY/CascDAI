@@ -19,6 +19,16 @@ async function checkIcpFooter(page: Page) {
   await expect(link).toHaveAttribute('href', 'https://beian.miit.gov.cn/')
   await expect(link).toHaveAttribute('target', '_blank')
   await expect(link).toHaveAttribute('rel', /noopener/)
+  const inset = await link.evaluate((el) => {
+    const bounds = el.getBoundingClientRect()
+    return {
+      right: document.documentElement.clientWidth - bounds.right,
+      bottom: document.documentElement.scrollHeight - window.scrollY - bounds.bottom,
+    }
+  })
+  expect(inset.right).toBeGreaterThanOrEqual(12)
+  expect(inset.right).toBeLessThanOrEqual(41)
+  expect(inset.bottom).toBeCloseTo(12, 0)
 }
 test.beforeEach(async ({ page }) => {
   page.setDefaultTimeout(10000)
@@ -28,6 +38,42 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (msg) => {
     if (msg.type() === 'error') console.log('Console error:', msg.text().slice(0, 250))
   })
+})
+test('首次加载在入口脚本前显示品牌，刷新不重播，支持减少动态效果', async ({ page }) => {
+  const opening = page.locator('#opening')
+  for (const first of [true, false]) {
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => (release = resolve))
+    await page.route(
+      '**/src/main.ts*',
+      async (route) => {
+        await pending
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    try {
+      if (first) await page.goto('/', { waitUntil: 'commit' })
+      else await page.reload({ waitUntil: 'commit' })
+      await expect(page.locator('#app')).toBeAttached()
+      if (first) {
+        await expect(opening).toBeVisible()
+        await expect(opening).toHaveCSS('pointer-events', 'none')
+        await expect(opening).toContainText('CascDAI')
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        expect(await opening.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
+        await page.emulateMedia({ reducedMotion: 'no-preference' })
+        await expect(opening.locator('#opening-peaks')).toHaveCSS('animation-name', 'unfold')
+      } else {
+        await expect(opening).toHaveCount(0)
+      }
+    } finally {
+      release()
+    }
+    await expect(page.getByLabel('用户名', { exact: true })).toBeEditable()
+    await expect(opening).toHaveCount(0)
+    await expect(page.locator('.brand img')).toHaveCSS('opacity', '1')
+  }
 })
 test('登录页支持键盘操作、密码显隐与错误恢复', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 })
@@ -160,6 +206,46 @@ async function checkOverview(page: Page) {
   await expect(page.getByRole('heading', { name: '预警与行动' })).toBeVisible()
   await menu(page, '态势总览').click()
 }
+async function checkTabSwitches(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const pane = page.locator('.tab-content')
+  const select = async (name: string, reduced = false) => {
+    const tab = page.getByRole('button', { name, exact: true })
+    await expect(pane).toBeVisible()
+    const removed = await tab.evaluate(async (el) => {
+      const button = el as HTMLButtonElement
+      const current = document.querySelector('.tab-content')!
+      button.click()
+      await Promise.resolve()
+      return !current.isConnected
+    })
+    expect(removed).toBe(true)
+    await expect(tab).toHaveAttribute('aria-pressed', 'true')
+    await expect(pane).toHaveCount(1)
+    const incoming = page.locator('.tab-content.data-enter, .tab-content .query-result.data-enter')
+    await expect(incoming).toHaveCSS('animation-name', reduced ? 'none' : 'content-in')
+    if (!reduced) await expect(incoming).toHaveCSS('animation-duration', '0.15s')
+  }
+  await page.getByLabel('搜索信号').fill('潜热通量')
+  await select('下降')
+  await expect(pane).toContainText('没有匹配的信号')
+  await select('上升中')
+  await expect(pane.locator('.signal')).toHaveCount(1)
+  await expect(page.getByLabel('搜索信号')).toHaveValue('潜热通量')
+
+  await menu(page, '数据与任务').click()
+  await select('数据资产')
+  await expect(pane.getByRole('columnheader', { name: '数据集' })).toBeVisible()
+
+  await menu(page, '知识卡片').click()
+  await select('术语释义')
+  await click(page, '历史案例')
+  await click(page, '行动预案')
+  await expect(pane.locator('article small').first()).toContainText('行动预案')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await select('术语释义', true)
+  await expect(pane.locator('article small').first()).toContainText('术语释义')
+}
 test('刷新至少转一圈，阻止连点，慢请求失败后恢复', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await signIn(page)
@@ -202,7 +288,7 @@ test('刷新至少转一圈，阻止连点，慢请求失败后恢复', async ({
   await expect(page.getByRole('alert')).toContainText('正在显示上次读取的数据')
   await expect(refresh).toBeEnabled()
 })
-test('页底数据说明随箭头展开和收起，支持键盘与减少动态效果', async ({ page }) => {
+test('页底数据说明和同级切换支持键盘与减少动态效果', async ({ page }) => {
   await page.setViewportSize({ width: 1143, height: 719 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await signIn(page)
@@ -224,6 +310,7 @@ test('页底数据说明随箭头展开和收起，支持键盘与减少动态�
   await summary.press('Space')
   await expect(panel.locator('ul')).toBeInViewport({ ratio: 1 })
   expect(await panel.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
+  await test.step('同级切换只淡入新内容，保留搜索条件和最后一次选择', () => checkTabSwitches(page))
 })
 test('管理员可以预览、修订、启用及查看账号', async ({ page }) => {
   await signIn(page, 'admin')

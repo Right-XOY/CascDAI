@@ -355,6 +355,8 @@ async function login(demo = false) {
 }
 .icp {
   grid-column: 1 / -1;
+  justify-self: end;
+  margin-right: calc(-1 * var(--inset));
   color: #e6f2ee;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {

@@ -10,6 +10,7 @@ import { success } from '@/utils/feedback'
 import type { Knowledge } from '@/types/models'
 import { invalidate } from '@/queries/queryClient'
 import QueryState from '@/components/common/QueryState.vue'
+import TabFade from '@/components/common/TabFade.vue'
 const auth = useAuth(),
   { data, error, isLoading, refetch } = useCards()
 const tab = ref(''),
@@ -105,28 +106,30 @@ async function save() {
       :stale="!!data"
       @retry="refetch()"
     >
-      <div class="grid library">
-        <article v-for="c in cards" :key="c.id" class="panel stack tight">
-          <div class="between">
-            <small class="row">
-              <BookOpen />
-              {{ categories[c.category] }} · v{{ c.version }}
-            </small>
-            <button class="icon" v-if="auth.expert" :aria-label="'编辑' + c.title" @click="edit(c)">
-              <PencilLine />
-            </button>
-          </div>
-          <div class="wrap">
-            <h2>{{ c.title }}</h2>
-            <span class="tag watch" v-if="c.notice">{{ c.notice }}</span>
-          </div>
-          <p>{{ c.content }}</p>
-          <div class="wrap" v-if="c.metric_keys.length">
-            <span class="tag" v-for="k in c.metric_keys" :key="k">{{ k }}</span>
-          </div>
-        </article>
-      </div>
-      <div class="panel empty" v-if="data && !cards.length">未找到匹配卡片</div>
+      <TabFade :active="tab">
+        <div class="grid library" v-if="cards.length">
+          <article v-for="c in cards" :key="c.id" class="panel stack tight">
+            <div class="between">
+              <small class="row">
+                <BookOpen />
+                {{ categories[c.category] }} · v{{ c.version }}
+              </small>
+              <button class="icon" v-if="auth.expert" :aria-label="'编辑' + c.title" @click="edit(c)">
+                <PencilLine />
+              </button>
+            </div>
+            <div class="wrap">
+              <h2>{{ c.title }}</h2>
+              <span class="tag watch" v-if="c.notice">{{ c.notice }}</span>
+            </div>
+            <p>{{ c.content }}</p>
+            <div class="wrap" v-if="c.metric_keys.length">
+              <span class="tag" v-for="k in c.metric_keys" :key="k">{{ k }}</span>
+            </div>
+          </article>
+        </div>
+        <div class="panel empty" v-else-if="data">未找到匹配卡片</div>
+      </TabFade>
     </QueryState>
     <ElDrawer
       :model-value="!!form"

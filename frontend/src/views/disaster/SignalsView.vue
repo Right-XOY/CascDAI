@@ -6,6 +6,7 @@ import { useReading } from '@/queries/disaster'
 import SignalCard from '@/components/common/SignalCard.vue'
 import SignalDetails from './SignalDetails.vue'
 import ReadingPanel from '@/components/common/ReadingPanel.vue'
+import TabFade from '@/components/common/TabFade.vue'
 const { data, isLoading, error, refetch } = useReading('signals')
 const filter = ref('全部'),
   search = ref(''),
@@ -45,15 +46,17 @@ function open(metric?: string) {
       </div>
       <input aria-label="搜索信号" v-model="search" placeholder="搜索信号名称" type="search" />
     </div>
-    <div class="grid signals">
-      <SignalCard
-        v-for="item in list"
-        :key="item.metric_key"
-        :signal="item"
-        @click="open(item.metric_key)"
-      />
-    </div>
-    <div class="panel empty" v-if="!list.length">没有匹配的信号</div>
+    <TabFade :active="filter">
+      <div class="grid signals" v-if="list.length">
+        <SignalCard
+          v-for="item in list"
+          :key="item.metric_key"
+          :signal="item"
+          @click="open(item.metric_key)"
+        />
+      </div>
+      <div class="panel empty" v-else>没有匹配的信号</div>
+    </TabFade>
     <ElDrawer
       :model-value="!!signal"
       size="520px"

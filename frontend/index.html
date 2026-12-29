@@ -6,8 +6,173 @@
     <meta name="theme-color" content="#124d46" />
     <link rel="icon" href="/favicon.svg" />
     <title>CascDAI · 灾害链分析平台</title>
+    <!-- Paint the first visit without waiting for the application bundle or image requests. -->
+    <style>
+      #opening {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        pointer-events: none;
+        user-select: none;
+      }
+      #opening:not([hidden]) {
+        display: grid;
+        place-items: center;
+      }
+      #opening-landscape {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        background: radial-gradient(ellipse at 50% 42%, #18695c, #0b443e 42%, #062d2c 90%);
+      }
+      #opening-landscape svg {
+        width: 100%;
+        height: 100%;
+      }
+      #opening-signature {
+        position: relative;
+        text-align: center;
+        font:
+          700 clamp(28px, 4vmin, 38px) / 1.15 'Manrope Variable',
+          Arial,
+          sans-serif;
+        letter-spacing: -0.035em;
+        color: #fff;
+      }
+      #opening-mark {
+        display: block;
+        width: clamp(116px, 19vmin, 168px);
+        margin: 0 auto -0.8em;
+        overflow: visible;
+      }
+      #opening-tile {
+        opacity: 0;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #opening-peaks {
+          transform-origin: 20px 28px;
+          animation: unfold 400ms cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #opening-sun {
+          animation: sunrise 500ms ease-out;
+        }
+        #opening-glow {
+          transform-origin: 21px 10px;
+          animation: sunlight 2.5s ease-in-out infinite;
+        }
+        @keyframes unfold {
+          from {
+            transform: scale(1.1, 0.7);
+          }
+        }
+        @keyframes sunrise {
+          from {
+            transform: translateY(8px);
+          }
+        }
+        @keyframes sunlight {
+          0%,
+          100% {
+            opacity: 0.65;
+          }
+          50% {
+            opacity: 1;
+            transform: scale(1.1);
+          }
+        }
+        #opening.landing #opening-landscape,
+        #opening.landing #opening-name,
+        #opening.landing #opening-light {
+          animation: opening-fade 200ms ease-out both;
+        }
+        #opening.landing #opening-tile {
+          animation: opening-fade 200ms ease-out reverse both;
+        }
+        #opening.landing ~ #app .brand img {
+          opacity: 0;
+        }
+        @keyframes opening-fade {
+          from {
+            opacity: 1;
+          }
+          to {
+            opacity: 0;
+          }
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="opening" hidden aria-hidden="true">
+      <div id="opening-landscape">
+        <svg viewBox="0 0 1440 900" preserveAspectRatio="none" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="ridge-light">
+              <stop stop-color="#8edfc6" stop-opacity=".28" />
+              <stop offset=".5" stop-color="#8edfc6" stop-opacity=".04" />
+              <stop offset="1" stop-color="#8edfc6" stop-opacity=".24" />
+            </linearGradient>
+            <path
+              id="ridge"
+              d="M-40 264 C128 274 148 408 254 400 S410 540 520 533 S674 690 876 572 S1000 413 1150 386 S1280 180 1480 215"
+              vector-effect="non-scaling-stroke"
+            />
+            <g id="ridge-band">
+              <use href="#ridge" />
+              <use href="#ridge" y="12" />
+              <use href="#ridge" y="24" />
+              <use href="#ridge" y="36" />
+              <use href="#ridge" y="48" />
+              <use href="#ridge" y="60" />
+            </g>
+          </defs>
+          <g stroke="url(#ridge-light)" stroke-width=".8">
+            <use href="#ridge-band" />
+            <use href="#ridge-band" y="72" opacity=".8" />
+            <use href="#ridge-band" y="144" opacity=".55" />
+            <use href="#ridge-band" y="216" opacity=".3" />
+            <use href="#ridge-band" y="288" opacity=".12" />
+          </g>
+        </svg>
+      </div>
+      <div id="opening-signature">
+        <svg id="opening-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <defs>
+            <clipPath id="skyline">
+              <path d="M0-12h40v40h-5L25 10l-4 7L16 8 5 28H0Z" />
+            </clipPath>
+            <radialGradient id="dawn">
+              <stop stop-color="#ffc581" stop-opacity=".48" />
+              <stop offset="1" stop-color="#ffb276" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <rect id="opening-tile" width="40" height="40" rx="11" fill="#10695e" />
+          <g id="opening-peaks">
+            <g id="opening-light" clip-path="url(#skyline)">
+              <g id="opening-sun">
+                <circle id="opening-glow" cx="21" cy="10" r="16" fill="url(#dawn)" />
+                <circle cx="21" cy="10" r="4.8" fill="#fbb674" />
+              </g>
+            </g>
+            <path d="m5 28 11-20 5 9-2 4-3-5-7 12zm10 0 10-18 10 18h-5l-5-10-6 10z" fill="white" />
+            <path d="m22 28 3-6 3 6z" fill="#fbb674" />
+          </g>
+        </svg>
+        <span id="opening-name">CascDAI</span>
+      </div>
+    </div>
+    <script>
+      {
+        const opening = document.getElementById('opening')
+        try {
+          if (sessionStorage.getItem('casc-opened')) opening.remove()
+          else sessionStorage.setItem('casc-opened', '1')
+        } catch {
+          // Storage can be disabled in private browsing.
+        }
+        opening.hidden = false
+      }
+    </script>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
