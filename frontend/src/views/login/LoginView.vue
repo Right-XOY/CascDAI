@@ -9,9 +9,9 @@ import {
   LockKeyhole,
   MapPin,
   LoaderCircle,
-  CirclePlay,
   CircleAlert,
 } from '@lucide/vue'
+import { loginDestination } from '@/router/guards'
 import { useAuth } from '@/stores/auth'
 import IcpFooter from '@/components/common/IcpFooter.vue'
 
@@ -23,31 +23,26 @@ const username = ref(localStorage.getItem('casc-username') || ''),
   remember = ref(!!username.value)
 const show = ref(false),
   capsLock = ref(false),
-  busy = ref<'account' | 'demo' | null>(null),
+  busy = ref(false),
   error = ref('')
-const localDemo = import.meta.env.DEV && ['127.0.0.1', 'localhost'].includes(location.hostname)
 
 function checkCaps(event: KeyboardEvent) {
   capsLock.value = event.getModifierState('CapsLock')
 }
 
-async function login(demo = false) {
+async function login() {
   if (busy.value) return
-  busy.value = demo && localDemo ? 'demo' : 'account'
+  busy.value = true
   error.value = ''
   try {
-    if (demo && localDemo) await auth.login('officer', 'dev-officer-pass')
-    else {
-      await auth.login(username.value.trim(), password.value)
-      if (remember.value) localStorage.setItem('casc-username', username.value.trim())
-      else localStorage.removeItem('casc-username')
-    }
-    const next = route.query.next
-    await router.replace(typeof next === 'string' && /^\/(?!\/)/.test(next) ? next : '/')
+    await auth.login(username.value.trim(), password.value)
+    if (remember.value) localStorage.setItem('casc-username', username.value.trim())
+    else localStorage.removeItem('casc-username')
+    await router.replace(loginDestination(router, route.query.next))
   } catch (e) {
     error.value = (e as Error).message
   } finally {
-    busy.value = null
+    busy.value = false
   }
 }
 </script>
@@ -139,14 +134,9 @@ async function login(demo = false) {
         {{ error }}
       </p>
       <button type="submit" class="btn primary ts-button" :disabled="!!busy">
-        {{ busy === 'account' ? '登录中…' : '登录工作台' }}
-        <LoaderCircle v-if="busy === 'account'" class="spin" />
+        {{ busy ? '登录中…' : '登录工作台' }}
+        <LoaderCircle v-if="busy" class="spin" />
         <ArrowRight v-else />
-      </button>
-      <button v-if="localDemo" type="button" class="btn demo" :disabled="!!busy" @click="login(true)">
-        <LoaderCircle v-if="busy === 'demo'" class="spin" />
-        <CirclePlay v-else />
-        {{ busy === 'demo' ? '正在进入演示…' : '使用一线演示账号' }}
       </button>
     </form>
     <IcpFooter />
@@ -340,17 +330,6 @@ async function login(demo = false) {
     0 3px 6px #053b301a;
   &:focus-visible {
     outline-offset: 4px;
-  }
-}
-.access .demo {
-  margin-top: 12px;
-  color: var(--primary);
-  font-size: 14px;
-  border-color: #c2d9d2;
-  background: transparent;
-  &:hover:not(:disabled) {
-    background: var(--tint);
-    border-color: #8abcb0;
   }
 }
 .icp {

@@ -1,6 +1,8 @@
 node_modules
 dist
 .env*
+!.env.production
+!.env.staging
 playwright-report
 test-results
 *.local

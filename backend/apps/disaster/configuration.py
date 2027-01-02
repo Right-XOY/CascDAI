@@ -66,7 +66,12 @@ class Policies(VersionedView):
         )
 
 
+class TemplateSerializer(serializer_for(PromptTemplate)):
+    system_prompt = serializers.CharField(max_length=16_000)
+
+
 class Templates(VersionedView):
+    serializer_class = TemplateSerializer
     queryset = PromptTemplate.objects.order_by("-version")
     roles = ADMIN
     scope = ("key",)
@@ -92,8 +97,12 @@ class Templates(VersionedView):
 
 class CardSerializer(serializer_for(KnowledgeCard)):
     notice = serializers.SerializerMethodField()
-    tags = serializers.ListField(child=serializers.CharField(max_length=80), required=False)
-    metric_keys = serializers.ListField(child=serializers.CharField(max_length=80), required=False)
+    tags = serializers.ListField(
+        child=serializers.CharField(max_length=80), required=False, max_length=64
+    )
+    metric_keys = serializers.ListField(
+        child=serializers.CharField(max_length=80), required=False, max_length=64
+    )
 
     def get_notice(self, obj):
         return DRAFT if obj.review_status == "draft" else ""

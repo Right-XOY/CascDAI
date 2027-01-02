@@ -3,17 +3,19 @@
 import json
 import logging
 import os
+from secrets import compare_digest
 from typing import Literal
 from uuid import UUID
 
 import django
+from django.conf import settings
 from django.db import close_old_connections, connection
-from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.production")
 django.setup()
 # Django must initialize the model registry before importing ORM readers.
 # ruff: noqa: E402
@@ -23,8 +25,17 @@ from common.api import trace_id
 from .readings import read
 from .schema import Preview, Reading, Scenario
 
-app = FastAPI(docs_url=None, redoc_url=None)
-router = APIRouter(prefix="/internal/v1")
+
+def require_service(request: Request):
+    token = request.headers.get("X-Service-Token", "")
+    if not settings.AI_SERVICE_TOKEN or not compare_digest(
+        token.encode(), settings.AI_SERVICE_TOKEN.encode()
+    ):
+        raise HTTPException(401, "unauthorized")
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+router = APIRouter(prefix="/internal/v1", dependencies=[Depends(require_service)])
 
 
 @app.middleware("http")
@@ -105,7 +116,7 @@ def reading(
     snapshot_id: UUID,
     kind: Literal["overview", "signals", "rulers", "warning", "simulation"],
     policy_id: UUID | None = None,
-    threshold_ids: list[UUID] = Query(default=[]),
+    threshold_ids: list[UUID] = Query(default=[], max_length=100),
     metric_key: str | None = None,
 ):
     return query(request, snapshot_id, kind, policy_id, threshold_ids, metric_key=metric_key)
@@ -117,7 +128,7 @@ def trial(
     snapshot_id: UUID,
     body: Scenario,
     policy_id: UUID | None = None,
-    threshold_ids: list[UUID] = Query(default=[]),
+    threshold_ids: list[UUID] = Query(default=[], max_length=100),
 ):
     return query(request, snapshot_id, "scenarios", policy_id, threshold_ids, params=body.params)
 

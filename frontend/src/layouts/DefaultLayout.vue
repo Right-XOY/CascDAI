@@ -34,18 +34,20 @@ import {
 } from '@lucide/vue'
 import { useAuth } from '@/stores/auth'
 import { useApp } from '@/stores/app'
-import { time, roles } from '@/utils/format'
+import { time } from '@/utils/format'
 import { invalidate } from '@/queries/queryClient'
 import { confirmAction, success, fail } from '@/utils/feedback'
 import { post } from '@/api/client'
 import QueryState from '@/components/common/QueryState.vue'
 import LoadingSkeleton from '@/components/common/LoadingSkeleton.vue'
 import IcpFooter from '@/components/common/IcpFooter.vue'
+import PersonalSettings from '@/views/settings/PersonalSettings.vue'
 const auth = useAuth(),
   app = useApp(),
   router = useRouter(),
   route = useRoute()
 const narrow = ref(false),
+  showSettings = ref(false),
   refreshing = ref(false)
 const nav = computed(() => [
   {
@@ -168,8 +170,13 @@ async function refresh() {
   }
 }
 async function logout() {
-  auth.logout()
+  const revoked = await auth.logout()
   await router.replace('/login')
+  if (!revoked) fail(new Error('已清除本地登录信息，无法确认服务器是否已注销'))
+}
+function openSettings() {
+  app.menu = false
+  showSettings.value = true
 }
 </script>
 <template>
@@ -203,15 +210,21 @@ async function logout() {
       </nav>
       <div class="side-foot">
         <div class="profile" v-if="auth.me">
-          <b><UserRound /></b>
-          <div>
-            <strong>{{ auth.me.display_name || roles[auth.me.role] }}</strong>
-            <small>{{ auth.me.username }}</small>
-          </div>
+          <button class="profile-edit" aria-label="个人设置" title="个人设置" @click="openSettings">
+            <b><UserRound /></b>
+            <span>
+              <strong>{{ auth.me.display_name || auth.me.username }}</strong>
+              <small>
+                <Settings2 />
+                个人设置
+              </small>
+            </span>
+          </button>
           <button class="icon" title="退出登录" aria-label="退出登录" @click="logout"><LogOut /></button>
         </div>
       </div>
     </aside>
+    <PersonalSettings v-if="showSettings && auth.me" @closed="showSettings = false" />
     <div class="work">
       <header>
         <button

@@ -104,11 +104,23 @@
 .profile {
   border-top: 1px solid #ffffff26;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 36px;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 0;
+}
+.profile-edit {
+  display: flex;
   align-items: center;
   gap: 10px;
-  padding: 22px 5px;
+  text-align: left;
+  padding: 8px 5px;
+  border-radius: 8px;
+  &:hover {
+    background: #ffffff12;
+  }
   b {
+    flex-shrink: 0;
     width: 34px;
     height: 34px;
     display: grid;
@@ -117,7 +129,7 @@
     background: #d3ede4;
     color: #1f5c54;
   }
-  div {
+  span {
     overflow: hidden;
   }
   small,
@@ -128,8 +140,13 @@
     overflow: hidden;
   }
   small {
-    color: #afc7c1;
+    color: #bfdbd3;
     margin-top: 3px;
+    svg {
+      width: 13px;
+      height: 13px;
+      margin-right: 4px;
+    }
   }
 }
 .shell aside .icon {
@@ -306,15 +323,9 @@
       color 140ms,
       background-size var(--nav-motion);
   }
-  .profile {
-    transition:
-      grid-template-columns var(--nav-motion),
-      gap var(--nav-motion);
-  }
   .side-brand span,
   .shell nav a span,
-  .profile div,
-  .profile b {
+  .profile-edit span {
     transition: opacity 150ms ease-in;
   }
   .shell.narrow {
@@ -328,14 +339,18 @@
     }
     .side-brand span,
     nav a span,
-    .profile div,
-    .profile b {
+    .profile-edit span {
       opacity: 0;
       transition: opacity 90ms ease-out;
     }
     .profile {
-      grid-template-columns: 0 minmax(0, 1fr) 36px;
-      gap: 0;
+      grid-template-columns: 1fr;
+      justify-items: center;
+      .profile-edit {
+        width: 44px;
+        padding: 6px 5px;
+        gap: 0;
+      }
     }
   }
 }
@@ -349,7 +364,7 @@
   .shell {
     --side: 188px;
   }
-  .profile {
+  .profile-edit {
     gap: 6px;
     padding-inline: 0;
     strong {

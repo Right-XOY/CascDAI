@@ -186,7 +186,8 @@ def test_llm_guard(monkeypatch, settings, event, submit, api, good):
     settings.LLM_API_KEY = "unused"
     settings.LLM_BASE_URL = "https://unused.invalid"
 
-    def provider(template, data):
+    def provider(template, data, connection, *, feedback=""):
+        assert connection.key == settings.LLM_API_KEY
         assert "series" not in data["forecast"] and "timeline" not in data["tracks"][0]
         output = fallback(data)
         output["summary"] = "历史回放" if good else "额外降水 123789 mm"

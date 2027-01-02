@@ -1,5 +1,23 @@
+from uuid import uuid4
+
 from common.models import Fact, Versioned, versions
 from django.db import models as m
+
+
+class PersonalLLM(m.Model):
+    class Provider(m.TextChoices):
+        OPENAI = "openai", "OpenAI"
+        DEEPSEEK = "deepseek", "DeepSeek"
+        PLATFORM = "platform", "平台服务"
+
+    user = m.OneToOneField("auth.User", primary_key=True, on_delete=m.CASCADE)
+    provider = m.CharField(max_length=16, choices=Provider.choices)
+    model_name = m.CharField(max_length=160)
+    encrypted_key = m.TextField(editable=False)
+    revision = m.UUIDField(default=uuid4, editable=False)
+
+    class Meta:
+        db_table = "personal_llm_settings"
 
 
 class PromptTemplate(Versioned):

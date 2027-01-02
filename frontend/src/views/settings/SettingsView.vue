@@ -391,7 +391,7 @@ async function test(row: Rule | Policy | Prompt) {
             </label>
             <label>
               系统提示词
-              <textarea required rows="14" v-model="template.system_prompt"></textarea>
+              <textarea required maxlength="16000" rows="14" v-model="template.system_prompt"></textarea>
             </label>
           </template>
           <button v-if="auth.admin && latest((rule || policy || template)!)" class="btn primary">

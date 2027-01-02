@@ -1,4 +1,5 @@
 """Isolated, offline Django server for browser tests. No changes to local.sqlite3."""
+
 import os
 import sys
 from pathlib import Path
@@ -7,8 +8,9 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "backend"))
 os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings.test"
-for key in ("POSTGRES_HOST", "SEED_ADMIN_PASSWORD", "SEED_EXPERT_PASSWORD", "SEED_OFFICER_PASSWORD"):
-    os.environ.pop(key, None)
+os.environ.pop("POSTGRES_HOST", None)
+for role in ("ADMIN", "EXPERT", "OFFICER"):
+    os.environ[f"SEED_{role}_PASSWORD"] = os.environ[f"E2E_{role}"]
 
 import django  # noqa: E402
 from django.conf import settings  # noqa: E402

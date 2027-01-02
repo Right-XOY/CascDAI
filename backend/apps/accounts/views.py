@@ -1,24 +1,110 @@
-from common.api import Problem
-from common.views import ADMIN, ALL, Browse, Input, checked, expected
+from common.api import Problem, digest
+from common.views import ADMIN, ALL, Browse, Input, StrictFields, checked, expected
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import action
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.serializers import (
+    TokenBlacklistSerializer,
+    TokenObtainPairSerializer,
+    TokenRefreshSerializer,
+)
+from rest_framework_simplejwt.settings import api_settings
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.utils import get_md5_hash_password
+from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView, TokenRefreshView
 
-from apps.audit.models import audit
+from apps.audit.models import AuditLog, audit
+from apps.llm.personal import PersonalModelInput, personal_status, update_personal
 
 from .models import UserProfile
 
+LOCK_SECONDS = 15 * 60
+FAILED_ATTEMPTS = 5
+
+
+def bind_access(pair):
+    # SimpleJWT builds access before assigning the rotated refresh its new jti.
+    token = RefreshToken(pair["refresh"])
+    access = token.access_token
+    access["refresh_jti"] = token["jti"]
+    pair["access"] = str(access)
+    return pair
+
+
+class LoginInput(StrictFields, TokenObtainPairSerializer):
+    def validate(self, attrs):
+        trace = self.context["request"].trace_id
+        account = digest(attrs["username"])
+        key = "login-failures:" + account
+        locked = cache.get(key, 0) >= FAILED_ATTEMPTS
+        try:
+            if locked or len(attrs["username"]) > 150 or len(attrs["password"]) > 128:
+                raise AuthenticationFailed()
+            pair = super().validate(attrs)
+        except AuthenticationFailed:
+            if not locked and not cache.add(key, 1, LOCK_SECONDS):
+                try:
+                    cache.incr(key)
+                except ValueError:  # The window expired between add and incr.
+                    cache.add(key, 1, LOCK_SECONDS)
+            AuditLog.objects.create(
+                action="login.failed",
+                resource_type="user",
+                resource_id=account,
+                detail={"trace_id": trace, "locked": locked},
+            )
+            raise AuthenticationFailed("账号或密码有误，或登录暂时受限") from None
+        cache.delete(key)
+        audit(self.user, "login.success", self.user, trace_id=trace)
+        return bind_access(pair)
+
+
+class SingleUseRefreshToken(RefreshToken):
+    def blacklist(self):
+        entry, created = super().blacklist()
+        if not created:  # A concurrent refresh or logout already consumed this token.
+            raise TokenError("登录已过期")
+        return entry, created
+
+
+class RefreshInput(StrictFields, TokenRefreshSerializer):
+    token_class = SingleUseRefreshToken
+    refresh = serializers.CharField(max_length=4096)
+
+    @transaction.atomic
+    def validate(self, attrs):
+        token = self.token_class(attrs["refresh"])
+        user = User.objects.filter(pk=token["user_id"], is_active=True).first()
+        if not user or token.get(api_settings.REVOKE_TOKEN_CLAIM) != get_md5_hash_password(
+            user.password
+        ):
+            raise TokenError("登录已过期")
+        return bind_access(super().validate(attrs))
+
+
+class LogoutInput(StrictFields, TokenBlacklistSerializer):
+    refresh = serializers.CharField(max_length=4096)
+
 
 class Login(TokenObtainPairView):
+    serializer_class = LoginInput
     throttle_scope = "login"
 
 
 class Refresh(TokenRefreshView):
-    throttle_scope = "login"
+    serializer_class = RefreshInput
+    throttle_scope = "tokens"
+
+
+class Logout(TokenBlacklistView):
+    serializer_class = LogoutInput
+    throttle_scope = "tokens"
 
 
 class Account(serializers.ModelSerializer):
@@ -42,15 +128,42 @@ class AccountInput(Input):
     expected_version = serializers.IntegerField(required=False)
 
 
+class PersonalInput(Input):
+    display_name = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    org = serializers.CharField(max_length=128, required=False, allow_blank=True)
+    llm = PersonalModelInput(required=False, allow_null=True, write_only=True)
+    expected_version = serializers.IntegerField(min_value=1, required=False)
+
+
 class Users(Browse):
     queryset = User.objects.filter(profile__isnull=False).select_related("profile").order_by("id")
     lookup_value_regex = "[0-9]+"
     serializer_class = Account
     roles = ADMIN
 
-    @action(methods=["get"], detail=False, roles=ALL)
+    @action(methods=["get", "patch"], detail=False, roles=ALL, write_roles=ALL)
+    @transaction.atomic
     def me(self, request):
-        return Response(Account(request.user).data)
+        user = request.user
+        if request.method == "PATCH":
+            data = checked(PersonalInput, request.data)
+            data.pop("expected_version", None)
+            if not data:
+                raise Problem("empty_update", "请填写要修改的个人设置")
+            user = self.get_queryset().select_for_update().get(pk=request.user.pk)
+            expected(request, user.profile.version)
+            detail = {"fields": list(data)}
+            if "llm" in data:
+                detail["llm"] = update_personal(user, data.pop("llm"))
+            for key, value in data.items():
+                setattr(user.profile, key, value)
+            user.profile.version += 1
+            user.profile.save()
+            audit(user, "user.settings", user, **detail)
+        return Response(
+            {**Account(user).data, "llm": personal_status(user)},
+            headers={"Cache-Control": "no-store"},
+        )
 
     @transaction.atomic
     def create(self, request):

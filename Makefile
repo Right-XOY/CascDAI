@@ -1,6 +1,7 @@
 .PHONY: dev-up dev-down migrate test seed shell logs
 
 dev-up:
+	python scripts/init_dev.py
 	docker compose build backend nginx
 	docker compose up -d
 

@@ -18,23 +18,44 @@ def checked(serializer, data):
     return obj.validated_data
 
 
-class Input(serializers.Serializer):
+class StrictFields:
     def to_internal_value(self, data):
-        if not isinstance(data, dict) or set(data) - set(self.fields):
-            raise serializers.ValidationError("请求含未知字段或格式错误")
+        writable = {k for k, field in self.fields.items() if not field.read_only}
+        if not isinstance(data, dict) or set(data) - writable:
+            raise serializers.ValidationError({"non_field_errors": ["请求含未知字段或格式错误"]})
         return super().to_internal_value(data)
+
+
+class Input(StrictFields, serializers.Serializer):
+    pass
+
+
+class VersionInput(Input):
+    expected_version = serializers.IntegerField(required=False, min_value=0)
+
+
+def writable_data(request):
+    # Optimistic concurrency metadata is consumed by expected(), never by the model.
+    data = request.data
+    if isinstance(data, dict) and "expected_version" in data:
+        data = data.copy()
+        checked(VersionInput, {"expected_version": data.pop("expected_version")})
+    return data
 
 
 def expected(request, version):
     raw = request.headers.get(
         "If-Match", request.data.get("expected_version") if isinstance(request.data, dict) else None
     )
-    if str(raw).strip('"') != str(version):
+    if str(raw).strip('"') != str(version) or (
+        isinstance(request.data, dict)
+        and str(request.data.get("expected_version", version)) != str(version)
+    ):
         raise Problem("version_conflict", "请提交正确的 expected_version 或 If-Match", 409)
 
 
 def serializer_for(model, exclude=()):
-    class Auto(serializers.ModelSerializer):
+    class Auto(StrictFields, serializers.ModelSerializer):
         class Meta:
             pass
 
@@ -83,7 +104,7 @@ class Managed(mixins.CreateModelMixin, mixins.UpdateModelMixin, Browse):
         obj = get_object_or_404(self.get_queryset().select_for_update(), pk=pk)
         expected(request, obj.version)
         serializer = self.get_serializer(
-            obj, data=request.data, partial=kwargs.get("partial", False)
+            obj, data=writable_data(request), partial=kwargs.get("partial", False)
         )
         serializer.is_valid(raise_exception=True)
         fields = list(serializer.validated_data)
@@ -109,14 +130,14 @@ class VersionedView(Managed):
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
+        serializer = self.get_serializer(data=writable_data(request))
         serializer.is_valid(raise_exception=True)
         return self.revise(request, serializer.validated_data)
 
     @transaction.atomic
     def update(self, request, pk=None, **kwargs):
         obj = self.get_object()
-        serializer = self.get_serializer(obj, data=request.data, partial=True)
+        serializer = self.get_serializer(obj, data=writable_data(request), partial=True)
         serializer.is_valid(raise_exception=True)
         data = {f.name: getattr(obj, f.name) for f in obj._meta.fields if f.editable}
         data.update(serializer.validated_data)
@@ -159,6 +180,7 @@ class VersionedView(Managed):
     @action(methods=["post"], detail=True)
     @transaction.atomic
     def activate(self, request, pk=None):
+        checked(VersionInput, request.data)
         obj = self.get_object()
         qs = self.queryset.model.objects.filter(**{k: getattr(obj, k) for k in self.scope})
         versions = list(qs.select_for_update().order_by("version"))

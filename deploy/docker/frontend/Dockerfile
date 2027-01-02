@@ -3,7 +3,9 @@ WORKDIR /web
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+ARG MODE=production
+RUN npm run build -- --mode "$MODE"
 
-FROM nginx:1.27-alpine
+FROM nginx:stable-alpine
+RUN addgroup -g 10001 artifacts && addgroup nginx artifacts
 COPY --from=build /web/dist /usr/share/nginx/html

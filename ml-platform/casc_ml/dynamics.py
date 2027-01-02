@@ -6,6 +6,10 @@ import numpy as np
 import pandas as pd
 from scipy.signal import lfilter
 
+BASE_SEED = 42
+ISSUE_TIME_SEED_MULTIPLIER = 1_000_003
+ENVELOPE_SEED_OFFSET = 3001
+
 
 def rain_processes(r):
 
@@ -112,8 +116,9 @@ def _member_pdd(pre, fut):
 
 
 def _pub_rng(t):
-    base = 42
-    return np.random.default_rng((base * 1000003 + int(pd.Timestamp(t).value)) % (2**63 - 1))
+    return np.random.default_rng(
+        (BASE_SEED * ISSUE_TIME_SEED_MULTIPLIER + int(pd.Timestamp(t).value)) % (2**63 - 1)
+    )
 
 
 def observations(path):
@@ -157,7 +162,7 @@ def ensemble(temp, published):
 
 def envelope(info, geo):
     """Q3 lower analogue and Monte Carlo upper bound, in along-path kilometres."""
-    rng = np.random.default_rng(42 + 3001)
+    rng = np.random.default_rng(BASE_SEED + ENVELOPE_SEED_OFFSET)
     n = int(float(info["n_mc"]))
     source = float(geo["z_src_m"])
     port = float(geo["z_port_m"])

@@ -8,6 +8,9 @@ import pandas as pd
 from .association import analyze
 from .dynamics import _ess, calibrate, ensemble, envelope
 
+SOURCE_LOGISTIC_SCALE = 0.03
+WATCH_PDD_MIN = 5  # ℃·d
+
 FEATURES = {
     "Precip": ("累计降水", "mm", "前期降水累积"),
     "Ta_2m": ("近地气温", "℃", "反映近地热量"),
@@ -90,7 +93,7 @@ def trigger(files, obs):
     rain_limit = a * process.duration_h ** (-b) if process is not None else None
     rain = rain_limit is not None and process.peak >= rain_limit
     melt = api >= ac and pdd >= mc
-    source = 1 / (1 + np.exp(-(i - ev.ic_src) / 0.03))
+    source = 1 / (1 + np.exp(-(i - ev.ic_src) / SOURCE_LOGISTIC_SCALE))
     q_series = source * membership(pdd_series, mc) * float(info["c_conn_event"])
     q = q_series.iloc[-1]
     bg = q_series[background]
@@ -123,7 +126,7 @@ def trigger(files, obs):
             rain=bool(rain),
             melt=bool(melt),
             hard=bool(ev.g_static and (rain or melt)),
-            watch_src=bool(i >= ev.ic_src and pdd >= 5),
+            watch_src=bool(i >= ev.ic_src and pdd >= WATCH_PDD_MIN),
         ),
         rain={
             "a": a,

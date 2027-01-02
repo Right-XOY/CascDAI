@@ -12,6 +12,8 @@ const types: Record<string, string> = {
   forecast_probability_within: '时段条件首达概率至少达到',
   simulation_reach_confirmed: '仿真确认口岸可达',
 }
+const defaultRiskPercentile = 0.9
+const defaultForecast = { horizon_h: 24, threshold: 0.2 }
 const leaf = (): Condition => ({ type: 'trigger_branch_met', branch_key: 'hard' })
 function change(event: Event) {
   const type = (event.target as HTMLSelectElement).value
@@ -28,10 +30,10 @@ function change(event: Event) {
       next = { type, metric_key: props.rules[0]?.metric_key, state: 'watch' }
       break
     case 'soft_risk_at_least':
-      next = { type, metric_key: 'percentile', threshold: 0.9 }
+      next = { type, metric_key: 'percentile', threshold: defaultRiskPercentile }
       break
     case 'forecast_probability_within':
-      next = { type, horizon_h: 24, threshold: 0.2 }
+      next = { type, ...defaultForecast }
       break
     case 'simulation_reach_confirmed':
       next = { type, target: 'port' }

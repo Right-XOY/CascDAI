@@ -1,7 +1,17 @@
 from casc_ai.schema import Point, Scenario
 from casc_data.registry import CASE
 from common.api import Problem
-from common.views import ALL, EXPERT, Browse, Input, Managed, checked, expected, serializer_for
+from common.views import (
+    ALL,
+    EXPERT,
+    Browse,
+    Input,
+    Managed,
+    VersionInput,
+    checked,
+    expected,
+    serializer_for,
+)
 from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -29,22 +39,46 @@ from .models import (
 from .publication import SOURCE, ensure_case, latest_inputs
 from .reading import reading
 
+MAX_POLYGONS = 64
+MAX_RINGS = 256
+MAX_POINTS = 10_000
+
 
 class RegionSerializer(serializer_for(Region)):
     def validate_boundary(self, value):
         if value is None:
             return None
-        if not isinstance(value, dict) or value.get("type") != "MultiPolygon":
+        if (
+            not isinstance(value, dict)
+            or set(value) != {"type", "coordinates"}
+            or value["type"] != "MultiPolygon"
+        ):
             raise serializers.ValidationError("需要 GeoJSON MultiPolygon")
+        polygons = value["coordinates"]
+        if not isinstance(polygons, list) or not 1 <= len(polygons) <= MAX_POLYGONS:
+            raise serializers.ValidationError(f"多边形数量须在 1 到 {MAX_POLYGONS} 之间")
+        rings = points = 0
         try:
-            for poly in value["coordinates"]:
+            for poly in polygons:
+                if not isinstance(poly, list) or not poly:
+                    raise ValueError
+                rings += len(poly)
+                if rings > MAX_RINGS:
+                    raise ValueError
                 for ring in poly:
-                    if len(ring) < 4 or ring[0] != ring[-1]:
+                    if not isinstance(ring, list) or len(ring) < 4:
                         raise ValueError
-                    for x, y in ring:
-                        Point(lon=x, lat=y)
+                    points += len(ring)
+                    if points > MAX_POINTS or ring[0] != ring[-1]:
+                        raise ValueError
+                    for pair in ring:
+                        if not isinstance(pair, list) or len(pair) != 2:
+                            raise ValueError
+                        Point.model_validate({"lon": pair[0], "lat": pair[1]}, strict=True)
         except (TypeError, KeyError, ValueError) as exc:
-            raise serializers.ValidationError("无效多边形") from exc
+            raise serializers.ValidationError(
+                f"无效多边形，最多 {MAX_RINGS} 个环、{MAX_POINTS} 个坐标点"
+            ) from exc
         return value
 
 
@@ -72,7 +106,10 @@ class Datasets(Browse):
 
 
 class EventSerializer(serializer_for(DisasterEvent)):
-    chain_stages = serializers.ListField(child=serializers.CharField(max_length=64), required=False)
+    chain_stages = serializers.ListField(
+        child=serializers.CharField(max_length=64), required=False, max_length=32
+    )
+    description = serializers.CharField(required=False, allow_blank=True, max_length=4000)
 
     def validate_location(self, obj):
         try:
@@ -159,6 +196,7 @@ class Events(Managed):
 
     @transaction.atomic
     def destroy(self, request, pk=None):
+        checked(VersionInput, request.data)
         event = get_object_or_404(self.queryset.select_for_update(), pk=pk)
         expected(request, event.version)
         event.status = "archived"
@@ -233,6 +271,10 @@ class Events(Managed):
             request.trace_id,
             metric_key=request.query_params.get("metric_key") if kind == "rulers" else None,
         )
+        if kind == "simulation":
+            from casc_ml.simulation import HEAVY
+
+            data["plain"] = {**data["plain"], "heavy_params": HEAVY}
         data["historical"] = not snap.is_active
         if kind == "warning/windows":
             data["plain"] = {"windows": data["plain"]["windows"], "level": data["plain"]["level"]}
@@ -312,6 +354,7 @@ class Snapshots(Browse):
     @action(detail=True, methods=["post"], write_roles=EXPERT)
     @transaction.atomic
     def activate(self, request, pk=None):
+        checked(VersionInput, request.data)
         snap = self.get_object()
         event = DisasterEvent.objects.select_for_update().get(pk=snap.event_id)
         if snap.status != "succeeded" or snap.summary.get("is_scenario"):
@@ -341,7 +384,17 @@ class Assessments(Browse):
             if self.action == "list"
             else ("windows", "ruler_states")
         )
-        return serializer_for(WarningAssessment, fields)
+
+        class AssessmentSerializer(serializer_for(WarningAssessment, fields)):
+            # Keep immutable legacy facts intact while exposing the canonical vocabulary.
+            state = serializers.SerializerMethodField()
+
+            def get_state(self, obj):
+                from casc_ai.rules import STATES
+
+                return STATES[obj.max_level]
+
+        return AssessmentSerializer
 
 
 class ExportInput(Input):
@@ -377,6 +430,7 @@ def media(uri, download=False):
     path = safe(settings.ARTIFACTS_ROOT, uri)
     if not path.is_file():
         raise Http404
+    download = download or path.suffix.lower() in {".html", ".htm"}
     if settings.NGINX_MEDIA:
         response = HttpResponse(
             content_type=mimetypes.guess_type(uri)[0] or "application/octet-stream"
@@ -384,8 +438,11 @@ def media(uri, download=False):
         response["X-Accel-Redirect"] = "/protected/" + uri
         if download:
             response["Content-Disposition"] = f'attachment; filename="{path.name}"'
-        return response
-    return FileResponse(path.open("rb"), as_attachment=download, filename=path.name)
+    else:
+        response = FileResponse(path.open("rb"), as_attachment=download, filename=path.name)
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 class Jobs(Browse):
@@ -414,6 +471,7 @@ class Jobs(Browse):
 
     @action(detail=True, methods=["post"], write_roles=EXPERT)
     def cancel(self, request, pk=None):
+        checked(Input, request.data)
         job = self.get_object()
         if not self.queryset.filter(pk=pk, status="queued").update(
             status="cancelled", finished_at=timezone.now()
@@ -424,6 +482,7 @@ class Jobs(Browse):
 
     @action(detail=True, methods=["post"])
     def replay(self, request, pk=None):
+        checked(Input, request.data)
         job = self.get_object()
         if job.status not in ("failed", "cancelled"):
             raise Problem("not_failed", "仅可重放失败或取消的任务", 409)

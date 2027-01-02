@@ -237,7 +237,7 @@ class Scenario(Strict):
 
 class Preview(Strict):
     snapshot_id: str
-    threshold_ids: list[str] = Field(default_factory=list)
+    threshold_ids: list[str] = Field(default_factory=list, max_length=100)
 
 
 class Reading(Strict):

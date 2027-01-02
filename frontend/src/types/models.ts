@@ -211,7 +211,13 @@ export type Signals = Reading<
   }
 >
 export type Simulation = Reading<
-  { tracks: Track[]; target_km: number; scenario_params: Ranges; artifacts: Artifact[] },
+  {
+    tracks: Track[]
+    target_km: number
+    scenario_params: Ranges
+    heavy_params: Ranges
+    artifacts: Artifact[]
+  },
   { simulation: { scope: string; sensitivity: Sample[] } }
 >
 export type Scenario = Reading<

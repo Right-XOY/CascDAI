@@ -11,7 +11,9 @@ npm run dev
 
 默认地址为 [http://127.0.0.1:5173/](http://127.0.0.1:5173/)。Vite 将 `/api` 和 `/media` 代理到 `http://127.0.0.1:8000`。如果后端使用其他端口，请在启动前设置 `CASC_BACKEND`。例如，后端监听 8080 端口时，在 PowerShell 中执行 `$env:CASC_BACKEND = 'http://127.0.0.1:8080'`。
 
-开发服务在 localhost 或 127.0.0.1 上提供一线演示账号快捷登录，仅适用于默认开发口令。修改过密码时请手动登录。生产构建关闭快捷入口。勾选“记住用户名”仅保存用户名，登录令牌保存在当前标签页的会话存储中。
+在根目录的本地环境文件中查找演示账号密码，登录页仅接受手工输入。请勿通过 Vite 变量传递口令。勾选“记住用户名”仅保存用户名，登录令牌保存在当前标签页的会话存储中。
+
+所有角色均可从侧栏底部的“个人设置”修改显示名和所属单位。手机上先打开导航。报告模型可选 OpenAI、DeepSeek 或管理员已接入的 HTTPS 平台服务。填写服务支持的模型名和个人 API Key，保存后仅显示配置状态。再次打开时可直接修改模型、输入新密钥替换，或通过“移除密钥”恢复平台默认配置。模型需支持 Chat Completions 和 JSON 输出，生成报告时才会发起调用。
 
 ## 使用
 
@@ -32,13 +34,14 @@ npm run dev
 ## 构建和测试
 
 ```powershell
+npm run build:staging
 npm run build
 npm run preview
 npm test
 npm run test:e2e
 ```
 
-构建先运行 Vue 类型检查，再输出 `dist/`。实际部署从仓库根目录运行 Compose，服务名为 `nginx`。前端路由使用 History 模式，独立部署时需要给业务路由配置 `index.html` 回退，同时保留 API 和鉴权文件路由。参考 [Nginx 配置](../deploy/infra/nginx/nginx.conf)。
+开发、测试、预发和生产分别使用各自的环境文件，仅提供页面标题和请求超时等公开参数。业务 API 始终同源。构建先运行 Vue 类型检查，再输出 `dist/`。实际部署从仓库根目录运行 Compose，服务名为 `nginx`。前端路由使用 History 模式，独立部署时需要给业务路由配置 `index.html` 回退，同时保留 API 和鉴权文件路由。参考 [Nginx 配置](../deploy/infra/nginx/nginx.conf)。
 
 浏览器测试使用项目根目录的 `.venv`，也可通过 `CASC_PYTHON` 指定已安装全部后端依赖的 Python。测试会启动临时 Django 服务器和 Vite 服务，分别占用 8018 和 5188 端口。数据库与产物目录均独立于开发环境。Windows 默认使用本机 Edge，可用 `PW_CHANNEL` 指定其他已安装的浏览器通道。在其他系统上可先执行 `npx playwright install chromium`。
 

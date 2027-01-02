@@ -1,0 +1,19 @@
+name: cascdai-staging
+
+x-staging: &staging
+  environment:
+    DJANGO_SETTINGS_MODULE: config.settings.staging
+
+services:
+  backend: *staging
+  migrate: *staging
+  ai-service: *staging
+  worker: *staging
+  worker-ml: *staging
+  worker-data: *staging
+  beat: *staging
+  nginx:
+    build:
+      args: {MODE: staging}
+    environment:
+      HSTS_SECONDS: "3600"

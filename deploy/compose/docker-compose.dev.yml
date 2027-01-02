@@ -1,13 +1,26 @@
 name: cascdai
 
+x-db: &db
+  DJANGO_SETTINGS_MODULE: config.settings.development
+  DJANGO_DEBUG: "false"
+  POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+  POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+  POSTGRES_USER: ${POSTGRES_USER}
+  POSTGRES_DB: ${POSTGRES_DB}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run python scripts/init_dev.py}
+  ARTIFACTS_ROOT: /artifacts
+  DATA_ROOT: /srv/data-platform
+  SNAPSHOT_CONTRACT_PATH: /srv/contracts/snapshot.schema.json
+
+x-env: &env
+  <<: *db
+  REDIS_URL: ${REDIS_URL}
+  CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND}
+  CELERY_BROKER_URL: ${CELERY_BROKER_URL:?run python scripts/init_dev.py}
+
 x-app: &app
   image: cascdai-backend:dev
-  env_file: ../../.env
-  environment: &env
-    SNAPSHOT_CONTRACT_PATH: /srv/contracts/snapshot.schema.json
-    AI_SERVICE_URL: http://ai-service:8100
-    NGINX_MEDIA: "1"
-    DJANGO_DEBUG: "false"
+  environment: *env
   volumes:
     - artifacts:/artifacts
   depends_on: &ready
@@ -54,6 +67,7 @@ services:
       retries: 15
   migrate:
     <<: *app
+    environment: *db
     restart: "no"
     depends_on:
       postgres: {condition: service_healthy}
@@ -63,6 +77,24 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/backend/Dockerfile
+      target: development
+    environment:
+      <<: *env
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
+      AI_SERVICE_URL: http://ai-service:8100
+      AI_SERVICE_TOKEN_FILE: /run/dev-ai/token
+      DEV_LLM_KEY_PATH: /run/dev-llm/key
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      NGINX_MEDIA: "1"
+      SEED_OFFICER_PASSWORD: ${SEED_OFFICER_PASSWORD}
+      SEED_EXPERT_PASSWORD: ${SEED_EXPERT_PASSWORD}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+    volumes:
+      - artifacts:/artifacts
+      - inference-token:/run/dev-ai:ro
+      - llm-credentials:/run/dev-llm
     depends_on:
       <<: *ready
       ai-service: {condition: service_healthy}
@@ -74,17 +106,30 @@ services:
   ai-service:
     <<: *app
     environment:
-      <<: *env
+      <<: *db
+      DEV_AI_TOKEN_FILE: /run/dev-ai/token
       PGOPTIONS: "-c default_transaction_read_only=on"
-    volumes: []
+    volumes: ["inference-token:/run/dev-ai"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
     command: ["uvicorn","casc_ai.main:app","--host","0.0.0.0","--port","8100"]
     healthcheck:
-      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8100/internal/v1/healthz')"]
+      test: ["CMD","python","-c","import pathlib,httpx; httpx.get('http://localhost:8100/internal/v1/healthz',headers={'X-Service-Token':pathlib.Path('/run/dev-ai/token').read_text()},trust_env=False).raise_for_status()"]
       interval: 6s
       timeout: 5s
       retries: 12
   worker:
     <<: *app
+    volumes:
+      - artifacts:/artifacts
+      - llm-credentials:/run/dev-llm
+    environment:
+      <<: *env
+      DEV_LLM_KEY_PATH: /run/dev-llm/key
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-25}
     command: ["celery","-A","config","worker","-Q","default,llm,report","-l","INFO","-c","${LLM_CONCURRENCY:-2}"]
   worker-ml:
     <<: *app
@@ -109,6 +154,8 @@ services:
     restart: unless-stopped
 volumes:
   pgdata:
+  inference-token:
+  llm-credentials:
   artifacts:
   rabbitmq:
   redis:

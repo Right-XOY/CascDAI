@@ -1,6 +1,6 @@
 # CascDAI 接口说明
 
-业务 API 统一使用 `/api/v1`，请求与响应采用 JSON。地图产物的下载前缀为 `/media/`。除登录、刷新和健康检查外，均需传入 `Authorization: Bearer <access>`。用户可传 `X-Trace-Id` 关联请求、任务日志和推理调用。
+业务 API 统一使用 `/api/v1`，请求与响应采用 JSON。地图产物的下载前缀为 `/media/`。除登录、刷新、注销和健康检查外，均需传入 `Authorization: Bearer <access>`。用户可传 `X-Trace-Id` 关联请求、任务日志和推理调用。
 
 列表采用 `?page=1&page_size=20`，每页最多 100 条。响应字段为 `count`、`next`、`previous` 和 `results`。错误结构如下。
 
@@ -20,17 +20,31 @@
 | 请求 | 说明 |
 | --- | --- |
 | `POST /auth/login` | 传 `username`、`password`，返回 `access`、`refresh` |
-| `POST /auth/refresh` | 传 `refresh`，返回新的 `access` |
-| `GET /users/me` | 当前账号、显示名、所属单位、角色和版本 |
+| `POST /auth/refresh` | 传 `refresh`，返回新的一对 `access`、`refresh`，旧令牌对同时失效 |
+| `POST /auth/logout` | 传当前 `refresh`，注销该会话，成功返回空对象。其他会话不受影响 |
+| `GET /users/me` | 当前账号、显示名、所属单位、角色、版本及 `llm` 配置状态 |
+| `PATCH /users/me` | 所有角色可更新本人的 `display_name`、`org`、`llm`，需提供 `If-Match` 或 `expected_version` |
 | `GET /users`、`POST /users`、`PATCH /users/{id}` | 管理员使用。可设置 `role`、`org`、`display_name`、`password`、`is_active` |
 | `GET /regions`、`GET /events`、`GET /data-sources` | 列表及以 ID 为后缀的详情。管理员可 POST 创建或 PATCH 修改 |
 | `DELETE /events/{id}` | 管理员归档事件，保留既有记录 |
 | `GET /datasets` | 支持 `event_id`、`source_id`、`status`、`category`。返回时间、坐标系、校验和与质量摘要 |
 | `GET /healthz` | 查看依赖就绪状态 |
 
-角色为一线人员 `field_officer`、专家 `expert` 和管理员 `admin`。所有角色可读事件和报告、快速试算、生成和导出报告。专家和管理员还可以触发接入、分析和重仿真，切换快照及维护知识卡片。配置写入和用户管理只对管理员开放。
+访问令牌有效期 30 分钟，刷新令牌有效期 1 天。客户端应合并并发刷新并同时替换两个令牌。修改密码使旧凭据失效。登录每分钟限 10 次，刷新和注销合计每分钟限 30 次。同一账号从首次失败起 15 分钟内累计失败 5 次会被锁定至窗口结束，成功登录会清零计数。登录成功与失败写入审计表。生产、预发匿名健康检查仅返回总体状态。
+
+写操作拒绝未声明字段和只读字段。事件链最多 32 项，描述最多 4000 字符。区域边界仅接收包含 type 和 coordinates 的 MultiPolygon，最多 64 个多边形，所有多边形合计最多 256 个闭合环、10000 个点。知识卡标签和指标列表各限 64 项。系统提示词最多 16000 字符。
+
+角色为一线人员 `field_officer`、专家 `expert` 和管理员 `admin`。所有角色可读事件和报告、快速试算、生成和导出报告。专家和管理员还可以触发接入、分析和重仿真，切换快照及维护知识卡片。平台配置写入和账号管理只对管理员开放。
 
 事件创建需要 `name`、`region`（区域 UUID）、带时区的 `event_time`、`location`（含 `lon`、`lat`）。`gully_location` 表示承灾体。新事件没有快照时，读模型返回 `{"state":"empty","snapshot_id":null}` 和提示。已有快照的事件禁止修改灾种、时刻和点位。更新用户、事件、区域和数据源时传当前资源的 `expected_version` 或 `If-Match`。
+
+### 个人设置
+
+`/users/me` 读写均返回最新版本与 `llm` 状态，并设置 `Cache-Control: no-store`。显示名最多 80 字，所属单位最多 128 字，可传空字符串清空。账号及角色不能通过此接口修改。资料与模型配置共用版本，版本冲突返回 409。
+
+- `llm.platform_host` 和 `llm.platform_model` 表示平台配置的主机及默认模型。主机为空时不可选择平台服务。`llm.personal` 为 `null` 或仅含 `provider`、`model` 和 `needs_key` 的对象。密钥无法解密或目标地址已更改时，`needs_key` 为真。
+- PATCH 省略 `llm` 保留当前配置，传 `null` 删除个人设置中的模型和密钥。传对象时需要 `provider`（`openai`、`deepseek` 或 `platform`）和 `model`（最多 160 字符）。首次设置、切换服务或密钥失效时还需要只写字段 `api_key`（8 至 2048 个可见 ASCII 字符，不含空格）。同一服务只改模型时省略 `api_key`。请求不接受自定义服务地址。
+- 报告按提交人选择配置。任务仅记录个人配置的版本号，排队期间个人配置被修改、删除或失效时，该任务使用本地模板。没有个人配置的新任务使用平台默认服务。报告调用失败时使用本地模板。
 
 ## 快照与读模型
 
@@ -45,9 +59,9 @@
 | `/rulers` | `plain.items`，可按 `metric_key` 过滤 | `technical.rulers` 中的阈值来源、版本、快照路径与历史 |
 | `/warning` | `plain.level`、`plain.windows` 和依据强度 `plain.strength` | `technical.rules`、`technical.forecast.series`、触发条件和标尺，顶层返回 `assessment_id` |
 | `/warning/windows` | 各级窗口的 `active`、`start`、`end`、`basis`、`actions` 和 `notice` | 与预警共用同一评估 |
-| `/simulation` | `plain.tracks` 双轨、`plain.scenario_params` 和地图产物 | `technical.simulation.sensitivity`、质量残差与适用范围 |
+| `/simulation` | `plain.tracks` 双轨、`plain.scenario_params` 快算范围、`plain.heavy_params` 重仿真范围和地图产物 | `technical.simulation.sensitivity`、质量残差与适用范围 |
 
-用 `GET /warning-assessments?snapshot_id=<uuid>` 找到历史评估，再访问 `GET /warning-assessments/{id}`。其中 `response` 保存当时的规则、输入和输出，不依赖正在生效的策略。
+用 `GET /warning-assessments?snapshot_id=<uuid>` 找到历史评估，再访问 `GET /warning-assessments/{id}`。状态 `state` 按最高等级依次返回 `normal / watch / alert / critical`，旧记录仅在读取时规范化。`response` 保存当时的规则、输入和输出，不依赖正在生效的策略。
 
 拼接 `/media/{storage_uri}` 获取已登记的快照文件，须带同一 JWT。例如前端可请求 Blob 后创建本地对象 URL。PNG 的 `bounds` 顺序为西、南、东、北，`metadata.time_s` 表示仿真开始后的秒数。路径投影采用 D8 沿程，快算不生成新面图层。
 

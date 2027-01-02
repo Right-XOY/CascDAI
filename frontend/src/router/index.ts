@@ -90,15 +90,15 @@ router.beforeEach(async (to) => {
       return true
     }
   } catch {
-    auth.logout()
+    void auth.logout()
   }
   return { name: 'login', query: to.name === 'home' ? {} : { next: to.fullPath } }
 })
 router.afterEach((to) => {
-  document.title = String(to.meta.title || '灾害链分析平台') + ' · CascDAI'
+  document.title = String(to.meta.title || '灾害链分析平台') + ' · ' + import.meta.env.VITE_APP_TITLE
 })
 window.addEventListener('session-expired', () => {
-  useAuth().logout()
+  void useAuth().logout()
   void router.replace({ name: 'login' })
 })
 export default router

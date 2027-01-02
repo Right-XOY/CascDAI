@@ -44,7 +44,7 @@ def main():
             "/api/v1/auth/login",
             {
                 "username": "expert",
-                "password": os.getenv("SEED_EXPERT_PASSWORD", "dev-expert-pass"),
+                "password": os.environ["SEED_EXPERT_PASSWORD"],
             },
         )
         client.headers["Authorization"] = "Bearer " + token["access"]
@@ -86,8 +86,18 @@ def main():
         print(report["generated_by"])
         for fmt, prefix in (("pdf", b"%PDF"), ("md", b"##"), ("html", b"<!doctype")):
             result = job("/api/v1/reports/" + report["report_id"] + "/export", {"format": fmt})
-            content = client.get(result["download_url"]).raise_for_status().content
+            response = client.get(result["download_url"]).raise_for_status()
+            content = response.content
             assert len(content) == result["size_bytes"] and content.startswith(prefix)
+            if fmt == "html":
+                assert "sandbox" in response.headers["Content-Security-Policy"]
+                assert response.headers["Content-Disposition"].startswith("attachment")
+        rotated = post("/api/v1/auth/refresh", {"refresh": token["refresh"]})
+        assert client.get("/api/v1/users/me").status_code == 401
+        client.headers["Authorization"] = "Bearer " + rotated["access"]
+        assert get("/api/v1/users/me")["username"] == "expert"
+        post("/api/v1/auth/logout", {"refresh": rotated["refresh"]})
+        assert client.get("/api/v1/users/me").status_code == 401
         print("All API smoke checks passed.")
 
 

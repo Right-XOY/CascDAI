@@ -1,3 +1,5 @@
+from secrets import token_urlsafe
+
 import pytest
 from apps.disaster.models import DisasterEvent
 from django.core.cache import cache
@@ -7,7 +9,16 @@ from rest_framework.test import APIClient
 
 
 @pytest.fixture(scope="session")
-def seed(django_db_setup, django_db_blocker, tmp_path_factory):
+def passwords():
+    with pytest.MonkeyPatch.context() as patch:
+        values = {name: token_urlsafe(24) for name in ("admin", "expert", "officer")}
+        for name, value in values.items():
+            patch.setenv(f"SEED_{name.upper()}_PASSWORD", value)
+        yield values
+
+
+@pytest.fixture(scope="session")
+def seed(django_db_setup, django_db_blocker, tmp_path_factory, passwords):
     with override_settings(ARTIFACTS_ROOT=tmp_path_factory.mktemp("artifacts")):
         with django_db_blocker.unblock():
             call_command("seed_demo")
@@ -34,18 +45,15 @@ def snapshot(event):
 
 
 @pytest.fixture
-def api():
+def api(passwords):
     def make(username="officer"):
         c = APIClient()
-        import os
 
         login = c.post(
             "/api/v1/auth/login",
             {
                 "username": username,
-                "password": os.getenv(
-                    "SEED_" + username.upper() + "_PASSWORD", f"dev-{username}-pass"
-                ),
+                "password": passwords[username],
             },
             format="json",
         )

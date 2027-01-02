@@ -1,8 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
 async function signIn(page: Page, name = 'officer') {
   await page.goto('/')
   await page.getByPlaceholder('请输入用户名').fill(name)
-  await page.getByPlaceholder('请输入密码').fill('dev-' + name + '-pass')
+  await page.getByPlaceholder('请输入密码').fill(process.env['E2E_' + name.toUpperCase()]!)
   await page.getByRole('button', { name: '登录工作台' }).click()
   await expect(page.getByRole('heading', { name: '态势总览' })).toBeVisible({ timeout: 15000 })
   await expect(page.getByText('源区', { exact: true })).toBeVisible()
@@ -420,13 +421,15 @@ test('窄屏布局、受限页面和退出', async ({ page }, info) => {
   await page.goto('/settings/thresholds')
   await expect(page.getByText(/页面不存在或当前账号无权访问/)).toBeVisible()
   await click(page, '打开导航')
+  const logout = page.waitForResponse('**/api/v1/auth/logout')
   await click(page, '退出登录')
+  expect((await logout).status()).toBe(200)
   await expect(page).toHaveURL(/login/)
   await test.step('历史走势读取失败时保留总览和标尺，可单独重试', async () => {
     await page.route('**/api/v1/events/*/signals?*', (route) => route.fulfill({ status: 404 }), {
       times: 1,
     })
-    await click(page, '使用一线演示账号')
+    await signIn(page)
     await expect(page.locator('.keys .scale')).toHaveCount(5)
     await expect(page.getByText('L2 警戒', { exact: true })).toBeVisible()
     await click(page, '重试')
@@ -452,13 +455,19 @@ test('专家重算、切换和启用历史快照，刷新登录凭据', async ({
   await click(page, '设为默认')
   await click(page, '确认')
   await expect(page.getByText('已切换默认快照')).toBeVisible()
-  await page.evaluate(() => {
+  const oldRefresh = await page.evaluate(() => {
     const t = JSON.parse(sessionStorage.getItem('casc-session')!)
     t.access = 'expired'
     sessionStorage.setItem('casc-session', JSON.stringify(t))
+    return t.refresh
   })
   await page.reload()
   await expect(page.getByText('源区', { exact: true })).toBeVisible()
+  const rotated = await page.evaluate(
+    (old) => JSON.parse(sessionStorage.getItem('casc-session')!).refresh !== old,
+    oldRefresh,
+  )
+  expect(rotated).toBe(true)
   await expect(menu(page, '账号管理')).toHaveCount(0)
 })
 test('无快照事件不混用上个事件的数据', async ({ page }) => {
@@ -485,6 +494,64 @@ test('无快照事件不混用上个事件的数据', async ({ page }) => {
   await page.getByLabel('选择事件').selectOption({ label: '待分析事件' })
   await expect(page.getByText('此事件尚无成功快照', { exact: false })).toBeVisible()
   await expect(page.getByText('L2 警戒', { exact: true })).toHaveCount(0)
+})
+test('个人设置支持修改资料、切换模型和移除密钥', async ({ page }, info) => {
+  await signIn(page, 'expert')
+  await click(page, '个人设置')
+  const panel = page.getByRole('dialog', { name: '个人设置' })
+  const name = panel.getByLabel('显示名', { exact: true })
+  const org = panel.getByLabel('所属单位', { exact: true })
+  const original = { name: await name.inputValue(), org: await org.inputValue() }
+  const secret = panel.getByLabel('API Key', { exact: true })
+  const model = panel.getByLabel('模型名称')
+  const token = randomBytes(24).toString('hex')
+  await expect(panel.getByRole('radio', { name: '平台服务' })).toBeDisabled()
+  await expect(secret).toHaveAttribute('type', 'password')
+  await secret.fill(token)
+  await panel.getByRole('radio', { name: 'DeepSeek' }).check()
+  await expect(secret).toHaveValue('')
+  await expect(model).toHaveValue('deepseek-flash')
+  await name.fill('林晓')
+  await org.fill('山地灾害研究中心')
+  await click(page, '保存设置')
+  await expect(panel.getByRole('alert')).toContainText('请为所选服务填写新的 API Key')
+  await secret.fill(token)
+  await model.fill('deepseek-demo')
+  await click(page, '保存设置')
+  await expect(panel.getByRole('status')).toContainText('DeepSeek / deepseek-demo')
+  await expect(secret).toHaveValue('')
+  await expect(page.getByRole('button', { name: '个人设置' })).toContainText('林晓')
+  expect(
+    await page.evaluate((s) => JSON.stringify([localStorage, sessionStorage]).includes(s), token),
+  ).toBe(false)
+  await page.reload()
+  await click(page, '个人设置')
+  await expect(name).toHaveValue('林晓')
+  await expect(org).toHaveValue('山地灾害研究中心')
+  await expect(secret).toHaveValue('')
+  await expect(secret).toHaveAttribute('placeholder', /留空保留/)
+  await expect(model).toHaveValue('deepseek-demo')
+  await expect(panel).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: info.outputPath('settings-desktop.png'), animations: 'disabled' })
+  await model.fill('another-model')
+  await click(page, '保存设置')
+  await expect(panel.getByRole('status')).toContainText('another-model')
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await click(page, '打开导航')
+  await click(page, '个人设置')
+  await expect(panel).toBeInViewport({ ratio: 1 })
+  await expect(model).toHaveValue('another-model')
+  await page.screenshot({ path: info.outputPath('settings-mobile.png'), animations: 'disabled' })
+  await click(page, '移除密钥')
+  await click(page, '确认')
+  await expect(panel.getByText(/当前跟随平台配置/)).toBeVisible()
+  await expect(panel.getByRole('button', { name: '移除密钥' })).toHaveCount(0)
+  await name.fill(original.name)
+  await org.fill(original.org)
+  await click(page, '保存设置')
+  await expect(panel.getByRole('button', { name: '保存设置' })).toBeDisabled()
 })
 if (process.env.CHECK_HEAVY === '1') {
   test('重仿真生成独立情景且正式快照保持不变', async ({ page }) => {

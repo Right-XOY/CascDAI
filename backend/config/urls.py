@@ -1,4 +1,4 @@
-from apps.accounts.views import Login, Refresh, Users
+from apps.accounts.views import Login, Logout, Refresh, Users
 from apps.disaster import configuration as c
 from apps.disaster import views as v
 from apps.disaster.models import SnapshotArtifact
@@ -45,7 +45,10 @@ def health(request):
             "inference",
             lambda: (
                 httpx.get(
-                    settings.AI_SERVICE_URL + "/internal/v1/healthz", timeout=3, trust_env=False
+                    settings.AI_SERVICE_URL + "/internal/v1/healthz",
+                    timeout=3,
+                    trust_env=False,
+                    headers={"X-Service-Token": settings.AI_SERVICE_TOKEN},
                 ).is_success
             ),
         )
@@ -61,9 +64,10 @@ def health(request):
         if checks["broker"]:
             check("workers", lambda: app.control.inspect(timeout=1).ping())
     ok = all(checks.values())
-    return Response(
-        {"status": "ok" if ok else "degraded", "checks": checks}, status=200 if ok else 503
-    )
+    data = {"status": "ok" if ok else "degraded"}
+    if settings.HEALTH_DETAILS:
+        data["checks"] = checks
+    return Response(data, status=200 if ok else 503)
 
 
 router = SimpleRouter()
@@ -91,6 +95,7 @@ urlpatterns = [
     path("api/v1/", include(router.urls)),
     path("api/v1/auth/login", Login.as_view()),
     path("api/v1/auth/refresh", Refresh.as_view()),
+    path("api/v1/auth/logout", Logout.as_view()),
     path("api/v1/healthz", health),
     path("healthz", health),
     path("media/<path:uri>", artifact),

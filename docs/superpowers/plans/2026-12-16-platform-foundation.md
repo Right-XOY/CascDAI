@@ -52,29 +52,7 @@
 - [ ] **Step 1: 写 `.env.example`（完整变量清单）**
 
 ```env
-POSTGRES_DB=cascdai
-POSTGRES_USER=cascdai
-POSTGRES_PASSWORD=change-me
-POSTGRES_HOST=postgres
-POSTGRES_PORT=5432
-RABBITMQ_DEFAULT_USER=cascdai
-RABBITMQ_DEFAULT_PASS=change-me
-RABBITMQ_HOST=rabbitmq
-CELERY_BROKER_URL=amqp://cascdai:change-me@rabbitmq:5672//
-REDIS_URL=redis://redis:6379/0
-CELERY_RESULT_BACKEND=redis://redis:6379/1
-DJANGO_SECRET_KEY=dev-insecure-secret-key
-DJANGO_DEBUG=true
-DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,backend
-DJANGO_SETTINGS_MODULE=config.settings.development
-ARTIFACTS_ROOT=/artifacts
-SNAPSHOT_CONTRACT_PATH=/contracts/snapshot.schema.json
-SEED_ADMIN_PASSWORD=dev-admin-pass
-SEED_EXPERT_PASSWORD=dev-expert-pass
-SEED_OFFICER_PASSWORD=dev-officer-pass
-LLM_BASE_URL=
-LLM_API_KEY=
-LLM_MODEL=
+# 现行开发配置以根目录 .env.example 为准。运行 python scripts/init_dev.py 生成本地凭据。
 ```
 
 - [ ] **Step 2: 写 `backend/pyproject.toml` 与根 `pyproject.toml`**
@@ -453,7 +431,7 @@ if __name__ == "__main__":
   - `EXCEPTION_HANDLER = "common.exceptions.exception_handler"`
 - `SIMPLE_JWT`：`ACCESS_TOKEN_LIFETIME = timedelta(hours=8)`、`REFRESH_TOKEN_LIFETIME = timedelta(days=7)`
 - Celery（供 `config_from_object(..., namespace="CELERY")` 读取）：
-  - `CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "amqp://cascdai:change-me@rabbitmq:5672//")`
+  - `CELERY_BROKER_URL = os.environ["CELERY_BROKER_URL"]`
   - `CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", "redis://redis:6379/1")`
   - `CELERY_TASK_DEFAULT_QUEUE = "default"`
   - `CELERY_TASK_ACKS_LATE = True`、`CELERY_TASK_REJECT_ON_WORKER_LOST = True`、`CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True`

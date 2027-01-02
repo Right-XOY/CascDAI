@@ -44,6 +44,7 @@ describe('历史复盘', () => {
     const w = mount(ScenarioPanel, {
       props: {
         ranges: { mu: [0.05, 0.2], xi: [100, 500], E_s: [0.0001, 0.001], E_w: [0.00001, 0.001] },
+        heavyRanges: { mu: [0.02, 0.25], xi: [80, 600], E_s: [0, 0.002], E_w: [0, 0.002] },
         expert: false,
         busy: false,
       },
@@ -52,5 +53,8 @@ describe('历史复盘', () => {
     expect(w.get('input[type=number]').attributes('min')).toBe('0.05')
     await w.get('form').trigger('submit')
     expect(w.emitted('run')?.[0]).toEqual(['quick', { mu: 0.125, xi: 300, E_s: 0.00055, E_w: 0.000505 }])
+    await w.setProps({ expert: true })
+    await w.get('.tabs button:last-child').trigger('click')
+    expect(w.get('input[type=number]').attributes('min')).toBe('0.02')
   })
 })

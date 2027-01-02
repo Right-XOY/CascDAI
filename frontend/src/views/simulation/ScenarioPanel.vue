@@ -3,14 +3,13 @@ import { ref, computed, watch } from 'vue'
 import { SlidersHorizontal, RotateCcw } from '@lucide/vue'
 import type { Ranges, Params, Param } from '@/types/models'
 import { params } from '@/utils/format'
-const props = defineProps<{ ranges: Ranges; expert: boolean; busy: boolean }>()
+const props = defineProps<{ ranges: Ranges; heavyRanges: Ranges; expert: boolean; busy: boolean }>()
 const emit = defineEmits<{ run: [mode: 'heavy' | 'quick', input: Params]; reset: [] }>()
-const limits: Ranges = { mu: [0.03, 0.3], xi: [80, 700], E_s: [0, 0.002], E_w: [0, 0.0015] }
 const steps = { mu: 0.001, xi: 1, E_s: 0.000001, E_w: 0.000001 }
 const keys = Object.keys(props.ranges).filter((k) => k in params) as Param[]
 const heavy = ref(false),
   values = ref<Params>({} as Params)
-const bounds = computed(() => (heavy.value ? limits : props.ranges))
+const bounds = computed(() => (heavy.value ? props.heavyRanges : props.ranges))
 function reset() {
   values.value = Object.fromEntries(
     keys.map((k) => {

@@ -8,6 +8,9 @@ import tempfile
 from pathlib import Path
 
 CASE = "gyirong"
+LOCATION = {"lon": 85.53, "lat": 28.29}
+PORT = {"lon": 85.37778, "lat": 28.27972}
+EVENT_TIME = "2026-08-26T10:30:00+08:00"
 STAMP = "2026-08-26T09:00:00+08:00"
 FILES = {
     "forcing.npz": "reanalysis",
@@ -43,7 +46,7 @@ def write(root, uri, content):
         stream.write(content)
     # Nginx workers read only registered artifacts through an internal location.
     if not uri.startswith("inputs/"):
-        os.chmod(stream.name, 0o644)
+        os.chmod(stream.name, 0o640)
     os.replace(stream.name, path)
     return dict(
         storage_uri=uri,

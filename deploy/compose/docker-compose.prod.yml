@@ -1,0 +1,174 @@
+name: cascdai-production
+
+# Dedicated external PostgreSQL/PostGIS, RabbitMQ and Redis with CA-verified TLS.
+x-db: &db
+  DJANGO_SETTINGS_MODULE: config.settings.production
+  POSTGRES_HOST: ${POSTGRES_HOST:?set POSTGRES_HOST}
+  POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+  POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+  POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+  POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+
+x-runtime: &runtime
+  image: cascdai-backend:${RELEASE_TAG:-production}
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  networks: [services]
+
+x-queue: &queue
+  <<: *db
+  CELERY_BROKER_URL_FILE: /run/secrets/broker_url
+  CASC_PROCESS: worker
+
+x-artifacts: &artifacts
+  type: bind
+  source: ${ARTIFACTS_DIR:?pre-create an encrypted artifacts directory}
+  target: /artifacts
+  bind: {create_host_path: false}
+
+x-worker: &worker
+  <<: *runtime
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+  environment: *queue
+  secrets: [db_password, broker_url]
+  volumes: [*artifacts]
+
+services:
+  migrate:
+    <<: *runtime
+    restart: "no"
+    environment:
+      <<: *db
+      CASC_PROCESS: migrate
+      POSTGRES_USER: ${MIGRATION_USER:?set MIGRATION_USER}
+      POSTGRES_PASSWORD_FILE: /run/secrets/migration_password
+    secrets: [migration_password]
+    command: ["python", "manage.py", "migrate", "--noinput"]
+
+  backend:
+    <<: *runtime
+    build:
+      context: ../..
+      dockerfile: deploy/docker/backend/Dockerfile
+      target: production
+    environment:
+      <<: *queue
+      CASC_PROCESS: api
+      DJANGO_ALLOWED_HOSTS: ${PUBLIC_HOST:?set PUBLIC_HOST}
+      DJANGO_SECRET_KEY_FILE: /run/secrets/django_key
+      LLM_CREDENTIAL_KEY_FILE: /run/secrets/llm_credential_key
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      REDIS_URL_FILE: /run/secrets/redis_url
+      AI_SERVICE_URL: http://ai-service:8100
+      AI_SERVICE_TOKEN_FILE: /run/secrets/inference_token
+      NGINX_MEDIA: "1"
+    secrets: [db_password, broker_url, redis_url, django_key, inference_token, llm_credential_key]
+    networks: [services, proxy, inference]
+    volumes: [*artifacts]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      ai-service: {condition: service_healthy}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,httpx; httpx.get('http://127.0.0.1:8000/healthz', headers={'Host':os.environ['DJANGO_ALLOWED_HOSTS'],'X-Forwarded-Proto':'https'}, timeout=15, trust_env=False).raise_for_status()"
+      interval: 30s
+      timeout: 18s
+      retries: 6
+
+  ai-service:
+    <<: *runtime
+    environment:
+      <<: *db
+      CASC_PROCESS: inference
+      AI_SERVICE_TOKEN_FILE: /run/secrets/inference_token
+      POSTGRES_USER: ${AI_POSTGRES_USER:?set AI_POSTGRES_USER}
+      POSTGRES_PASSWORD_FILE: /run/secrets/ai_db_password
+      PGOPTIONS: "-c default_transaction_read_only=on"
+    networks: [inference, inference_db]
+    secrets: [ai_db_password, inference_token]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    command: ["uvicorn","casc_ai.main:app","--host","0.0.0.0","--port","8100"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import httpx,pathlib; httpx.get('http://127.0.0.1:8100/internal/v1/healthz', headers={'X-Service-Token':pathlib.Path('/run/secrets/inference_token').read_text().strip()}, trust_env=False).raise_for_status()"
+      interval: 10s
+      timeout: 6s
+      retries: 12
+
+  worker:
+    <<: *worker
+    environment:
+      <<: *queue
+      LLM_API_KEY_FILE: /run/secrets/llm_key
+      LLM_CREDENTIAL_KEY_FILE: /run/secrets/llm_credential_key
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-25}
+    secrets: [db_password, broker_url, llm_key, llm_credential_key]
+    command: ["celery","-A","config","worker","-Q","default,llm,report","-l","INFO","-c","${LLM_CONCURRENCY:-2}"]
+  worker-ml:
+    <<: *worker
+    command: ["celery","-A","config","worker","-Q","analysis","-l","INFO","-c","1"]
+  worker-data:
+    <<: *worker
+    command: ["celery","-A","config","worker","-Q","ingest","-l","INFO","-c","1"]
+  beat:
+    <<: *runtime
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    environment:
+      <<: *queue
+      CASC_PROCESS: beat
+    secrets: [db_password, broker_url]
+    command: ["celery","-A","config","beat","-l","INFO","-s","/tmp/casc-beat"]
+
+  nginx:
+    image: cascdai-frontend:${RELEASE_TAG:-production}
+    build:
+      context: ../../frontend
+      dockerfile: ../deploy/docker/frontend/Dockerfile
+      args: {MODE: production}
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST}
+      HSTS_SECONDS: "31536000"
+      NGINX_ENVSUBST_FILTER: "^(PUBLIC_HOST|HSTS_SECONDS)$"
+    networks: [public, proxy]
+    ports: ["80:80", "443:443"]
+    secrets: [tls_cert, tls_key]
+    volumes:
+      - ../infra/nginx/production.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - <<: *artifacts
+        read_only: true
+    depends_on:
+      backend: {condition: service_healthy}
+
+networks:
+  public: {}
+  proxy: {internal: true}
+  inference: {internal: true}
+  inference_db: {}
+  services: {}
+
+secrets:
+  django_key: {file: "${SECRETS_DIR:?set SECRETS_DIR}/django_key"}
+  db_password: {file: "${SECRETS_DIR}/db_password"}
+  migration_password: {file: "${SECRETS_DIR}/migration_password"}
+  ai_db_password: {file: "${SECRETS_DIR}/ai_db_password"}
+  redis_url: {file: "${SECRETS_DIR}/redis_url"}
+  broker_url: {file: "${SECRETS_DIR}/broker_url"}
+  inference_token: {file: "${SECRETS_DIR}/inference_token"}
+  llm_key: {file: "${SECRETS_DIR}/llm_key"}
+  llm_credential_key: {file: "${SECRETS_DIR}/llm_credential_key"}
+  tls_cert: {file: "${SECRETS_DIR}/fullchain.pem"}
+  tls_key: {file: "${SECRETS_DIR}/privkey.pem"}

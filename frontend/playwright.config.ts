@@ -1,4 +1,10 @@
 import { defineConfig } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
+
+// Share disposable credentials with the temporary Django server and test workers.
+for (const role of ['ADMIN', 'EXPERT', 'OFFICER']) {
+  process.env['E2E_' + role] ??= randomBytes(24).toString('hex')
+}
 const python =
   process.env.CASC_PYTHON ||
   (process.platform === 'win32' ? '../.venv/Scripts/python.exe' : '../.venv/bin/python')

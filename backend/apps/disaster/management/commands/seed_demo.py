@@ -1,7 +1,9 @@
 import csv
 import os
+from getpass import getpass
 
-from casc_data.registry import CASE
+from casc_ai.rules import STATES
+from casc_data.registry import CASE, EVENT_TIME, LOCATION, PORT
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand, CommandError
@@ -9,7 +11,7 @@ from django.db import transaction
 
 from apps.accounts.models import UserProfile
 from apps.disaster.models import DataSource, DisasterEvent, Region, ThresholdRule, WarningPolicy
-from apps.disaster.publication import EVENT_TIME, LOCATION, PORT, SOURCE, analyze, ingest
+from apps.disaster.publication import SOURCE, analyze, ingest
 from apps.knowledge.models import KnowledgeCard
 from apps.llm.contract import SCHEMA, SYSTEM
 from apps.llm.models import PromptTemplate
@@ -73,7 +75,7 @@ def configuration(snap, user):
         bands = [
             dict(state=s, label=label, value=v)
             for s, label, v in zip(
-                ["normal", "watch", "alert", "critical"],
+                STATES,
                 ["正常", "关注", "警戒", "紧急"],
                 [None, *values],
             )
@@ -177,20 +179,30 @@ def configuration(snap, user):
 class Command(BaseCommand):
     help = "登记论文数据并发布吉隆历史回放，不覆盖已修改的配置和账户"
 
-    def handle(self, *args, **kwargs):
+    def add_arguments(self, parser):
+        parser.add_argument("--admin-only", action="store_true", help="仅初始化管理员和案例数据")
+
+    def handle(self, *args, admin_only=False, **kwargs):
         with transaction.atomic():
             for name, role, title in [
                 ("admin", "admin", "管理员"),
                 ("expert", "expert", "专家"),
                 ("officer", "field_officer", "一线值班员"),
             ]:
+                if admin_only and name != "admin":
+                    continue
                 user, created = User.objects.get_or_create(username=name)
                 if created:
                     pwd = os.getenv(f"SEED_{name.upper()}_PASSWORD")
-                    if not pwd:
-                        if settings.POSTGRES:
-                            raise CommandError("请设置演示用户密码")
-                        pwd = f"dev-{name}-pass"
+                    if admin_only and not pwd:
+                        pwd = getpass("请为 admin 设置独立密码（16 至 128 位） ")
+                        if pwd != getpass("请再次输入密码 "):
+                            raise CommandError("两次密码不一致")
+                    minimum = 16 if admin_only else 10
+                    if not pwd or not minimum <= len(pwd) <= 128:
+                        raise CommandError(
+                            f"请设置 {minimum} 至 128 位的 SEED_{name.upper()}_PASSWORD"
+                        )
                     user.set_password(pwd)
                     user.save()
                 UserProfile.objects.get_or_create(

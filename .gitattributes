@@ -1,3 +1,4 @@
 data-platform/gyirong/*.csv text eol=lf
 data-platform/gyirong/*.npz binary
 scripts/*.sh text eol=lf
+fix_llm_ubuntu*.sh text eol=lf

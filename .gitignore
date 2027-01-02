@@ -1,4 +1,14 @@
 .env
+.env.*
+!.env.example
+!.env.*.example
+!frontend/.env.development
+!frontend/.env.production
+!frontend/.env.staging
+!frontend/.env.test
+secrets/
+*.key
+*.pem
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -11,3 +21,10 @@ artifacts/
 *.nbc
 *.nbi
 backups/
+# 部署产物与临时文件
+/deploy.zip
+/deploy-*.zip
+/deploy-*.tar
+/deploy-*.tar.gz
+/.deploy-*/
+*.age

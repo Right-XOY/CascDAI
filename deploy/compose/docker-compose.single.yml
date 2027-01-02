@@ -1,0 +1,83 @@
+# Additional private services for a new single-server installation.
+x-trust: &trust
+  volumes:
+    - ${SECRETS_DIR}/ca_bundle:/etc/ssl/certs/ca-certificates.crt:ro
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    networks: [services, inference_db]
+    environment:
+      POSTGRES_DB: cascdai
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_admin
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ${SECRETS_DIR}/pg_hba:/run/pg_hba:ro
+      - ${SECRETS_DIR}/postgres.crt:/run/db.crt:ro
+      - ${SECRETS_DIR}/postgres.key:/run/db.key:ro
+    secrets: [pg_admin, db_password, ai_db_password, migration_password]
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        install -m 0600 -o postgres /run/db.key /tmp/pg.key
+        exec docker-entrypoint.sh postgres -c hba_file=/run/pg_hba -c ssl=on -c ssl_cert_file=/run/db.crt -c ssl_key_file=/tmp/pg.key
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "cascdai"]
+      interval: 4s
+      timeout: 4s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks: [services]
+    command: ["redis-server", "/run/redis.conf"]
+    volumes:
+      - cachedata:/data
+      - ${SECRETS_DIR}/redis.conf:/run/redis.conf:ro
+      - ${SECRETS_DIR}/redis.crt:/run/redis.crt:ro
+      - ${SECRETS_DIR}/redis.key:/run/redis.key:ro
+      - ${SECRETS_DIR}/ca.crt:/run/ca.crt:ro
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --tls --cacert /run/ca.crt -h redis ping 2>&1 | grep -q NOAUTH"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  rabbitmq:
+    image: rabbitmq:4-alpine@sha256:8080b109cf21c965a4bc0015e93b1b64c07f435b1586a959990f7de742934b43
+    hostname: rabbitmq
+    restart: unless-stopped
+    networks: [services]
+    volumes:
+      - brokerdata:/var/lib/rabbitmq
+      - ${SECRETS_DIR}/rabbitmq.conf:/etc/rabbitmq/conf.d/90-single.conf:ro
+      - ${SECRETS_DIR}/rabbitmq.crt:/run/broker.crt:ro
+      - ${SECRETS_DIR}/rabbitmq.key:/run/broker.key:ro
+      - ${SECRETS_DIR}/ca.crt:/run/ca.crt:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 8s
+      timeout: 8s
+      retries: 30
+  migrate:
+    <<: *trust
+    depends_on:
+      postgres: {condition: service_healthy}
+  backend:
+    <<: *trust
+    depends_on:
+      redis: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+  ai-service: *trust
+  worker: *trust
+  worker-data: *trust
+  worker-ml: *trust
+  beat: *trust
+
+volumes:
+  pgdata:
+  cachedata:
+  brokerdata:
+secrets:
+  pg_admin: {file: "${SECRETS_DIR}/pg_admin"}

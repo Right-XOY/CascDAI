@@ -99,6 +99,7 @@ async function run(mode: 'quick' | 'heavy', input: Params) {
         </div>
         <ScenarioPanel
           :ranges="data.plain.scenario_params"
+          :heavy-ranges="data.plain.heavy_params"
           :expert="auth.expert && app.current?.status !== 'archived'"
           :busy="busy || running"
           @run="run"

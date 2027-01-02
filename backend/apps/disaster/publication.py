@@ -1,6 +1,16 @@
 """Only publish an atomic snapshot after the whole offline pipeline succeeds."""
 
-from casc_data.registry import CASE, FILES, STAMP, register, verified_files, write
+from casc_data.registry import (
+    CASE,
+    EVENT_TIME,
+    FILES,
+    LOCATION,
+    PORT,
+    STAMP,
+    register,
+    verified_files,
+    write,
+)
 from common.api import digest
 from django.conf import settings
 from django.db import transaction
@@ -11,9 +21,6 @@ from .contracts import validate_snapshot
 from .models import AnalysisSnapshot, Dataset, DataSource, DisasterEvent, SnapshotArtifact
 
 SOURCE = "吉隆竞赛离线数据"
-LOCATION = {"lon": 85.53, "lat": 28.29}
-PORT = {"lon": 85.37778, "lat": 28.27972}
-EVENT_TIME = "2026-08-26T10:30:00+08:00"
 
 
 def ensure_case(event):

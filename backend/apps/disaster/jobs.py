@@ -32,6 +32,13 @@ log = logging.getLogger("cascdai")
 
 
 def enqueue(request, event, kind, target, params, replay=False):
+    if kind == "llm_report":
+        from apps.llm.models import PersonalLLM
+
+        revision = (
+            PersonalLLM.objects.filter(user=request.user).values_list("revision", flat=True).first()
+        )
+        params = {**params, "llm_revision": str(revision) if revision else None}
     key = request.headers.get("Idempotency-Key")
     if (params.get("force") or replay) and not key:
         raise Problem("key_required", "强制重算或重放需要 Idempotency-Key")
